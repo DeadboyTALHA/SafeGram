@@ -1,0 +1,27 @@
+{
+  "name": "secure-crypto-app",
+  "version": "0.1.0",
+  "description": "Cryptography & Cryptanalysis course project - RSA/ECC-only secure web app",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "jest",
+    "test:e2e": "playwright test",
+    "db:init": "node db/init.js"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "better-sqlite3": "^12.11.0",
+    "express": "^4.21.0",
+    "express-session": "^1.18.0"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "@playwright/test": "^1.47.0"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true
+  }
+}
