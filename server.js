@@ -1,0 +1,35 @@
+// server.js
+'use strict';
+
+require('dotenv').config();
+const path = require('path');
+const express = require('express');
+
+const { initDb } = require('./db/init');
+const { buildSessionMiddleware } = require('./middleware/session');
+
+const healthRoutes = require('./routes/health');
+const authRoutes = require('./routes/auth');
+const keyRoutes = require('./routes/keys');
+const postRoutes = require('./routes/posts');
+
+// Ensure the database and schema exist before the server starts handling requests.
+initDb();
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+app.use(express.json());
+app.use(buildSessionMiddleware());
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.use('/api', healthRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/keys', keyRoutes);
+app.use('/api/posts', postRoutes);
+
+app.listen(PORT, () => {
+  console.log(`Server listening on http://localhost:${PORT}`);
+});
+
+module.exports = app;
