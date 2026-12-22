@@ -7,8 +7,8 @@ CREATE TABLE IF NOT EXISTS users (
   id                INTEGER PRIMARY KEY AUTOINCREMENT,
   username_enc      TEXT NOT NULL,        -- RSA-OAEP ciphertext, base64 (Sprint 2)
   password_hash     TEXT NOT NULL,        -- hex-encoded PBKDF2-HMAC-SHA256 output
-  password_salt     TEXT NOT NULL,        -- hex-encoded salt
-  password_iters    INTEGER NOT NULL,     -- iteration count used for this hash
+  password_salt     password_salt     TEXT,
+  password_iters    INTEGER,
   totp_secret_enc   TEXT,                 -- RSA-OAEP ciphertext of base32 TOTP secret (Sprint 2)
   role              TEXT NOT NULL DEFAULT 'user', -- 'user' | 'admin' (RBAC, Sprint 2)
   mac_tag           TEXT NOT NULL,        -- HMAC-SHA256 over the row's sensitive fields, hex

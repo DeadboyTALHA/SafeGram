@@ -39,7 +39,7 @@ router.post('/register', (req, res) => {
     }
   }
  
-  const { hash, salt, iterations } = hashPassword(password);
+  const passwordHashStr = hashPassword(password);
   const usernameEnc = encryptField(username);
  
   const totpSecret = totp.generateSecret();
@@ -47,18 +47,16 @@ router.post('/register', (req, res) => {
   const totpSecretEnc = encryptField(totpSecretBase32);
  
   const macTag = sealRow({
-    usernameEnc, passwordHash: hash.toString('hex'), totpSecretEnc,
+    usernameEnc, passwordHash: passwordHashStr, totpSecretEnc,
   });
  
   const insertUser = db.prepare(`
-    INSERT INTO users (username_enc, password_hash, password_salt, password_iters, totp_secret_enc, role, mac_tag)
-    VALUES (?, ?, ?, ?, ?, 'user', ?)
+    INSERT INTO users (username_enc, password_hash, totp_secret_enc, role, mac_tag)
+    VALUES (?, ?, ?, 'user', ?)
   `);
   const result = insertUser.run(
     usernameEnc,
-    hash.toString('hex'),
-    salt.toString('hex'),
-    iterations,
+    passwordHashStr,
     totpSecretEnc,
     macTag
   );
@@ -114,12 +112,7 @@ router.post('/login', (req, res) => {
     return res.status(500).json({ error: 'Account data integrity check failed — contact an administrator' });
   }
  
-  const passwordOk = verifyPassword(
-    password,
-    Buffer.from(matchedUser.password_salt, 'hex'),
-    matchedUser.password_iters,
-    Buffer.from(matchedUser.password_hash, 'hex')
-  );
+  const passwordOk = verifyPassword(password, matchedUser.password_hash);
   if (!passwordOk) return res.status(401).json(genericError);
  
   // Password correct — but no session yet. Requirement #4 demands a

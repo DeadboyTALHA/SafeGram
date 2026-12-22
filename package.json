@@ -1,5 +1,5 @@
 {
-  "name": "secure-crypto-app",
+  "name": "SafeGram",
   "version": "0.1.0",
   "description": "Cryptography & Cryptanalysis course project - RSA/ECC-only secure web app",
   "main": "server.js",
@@ -8,7 +8,8 @@
     "dev": "node server.js",
     "test": "jest",
     "test:e2e": "playwright test",
-    "db:init": "node db/init.js"
+    "db:init": "node db/init.js",
+    "clean": "rimraf node_modules data/app.db"
   },
   "license": "UNLICENSED",
   "private": true,
@@ -20,7 +21,8 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.47.0",
-    "jest": "^29.7.0"
+    "jest": "^29.7.0",
+    "rimraf": "^6.1.6"
   },
   "allowScripts": {
     "better-sqlite3@12.11.1": true

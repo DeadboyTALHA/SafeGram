@@ -1,8 +1,8 @@
-// crypto/ecies.js
 'use strict';
  
 const ecc = require('./ecc');
 const rsa = require('./rsa');
+const chunkedRsa = require('./chunked-rsa'); // CHANGED: new import
 const { hmacSha256 } = require('./hmac');
 const { bigIntToBytes } = require('./bigint');
  
@@ -12,7 +12,7 @@ const KDF_LABEL = Buffer.from('ECIES-KDF', 'utf8');
  * Derives fixed-size key material from an ECDH shared-secret x-coordinate
  * using our own HMAC-SHA256 as a pseudorandom function. This is a hash
  * construction (MAC), not a cipher, so it does not introduce symmetric
- * encryption — see the design note above.
+ * encryption.
  */
 function deriveKeyMaterial(sharedSecretX) {
   const sharedSecretBytes = bigIntToBytes(sharedSecretX, 32);
@@ -20,10 +20,10 @@ function deriveKeyMaterial(sharedSecretX) {
 }
  
 /**
- * Seals a short plaintext (<= RSA-OAEP's single-block limit; longer
- * payloads go through chunked-rsa.js in Sprint 3) using an ephemeral
- * ECC key agreement with the recipient, with the derived key material
- * itself RSA-OAEP-wrapped for the server master key.
+ * Seals a plaintext of ANY length (Sprint 3: no longer limited to ~190
+ * bytes) using an ephemeral ECC key agreement with the recipient, with
+ * the derived key material RSA-OAEP-wrapped for the server master key
+ * and the plaintext itself chunked-RSA-OAEP-encrypted.
  * @param {Buffer} plaintext
  * @param {{x: bigint, y: bigint}} recipientEccPublicKey
  * @param {{e: bigint, n: bigint}} serverRsaPublicKey
@@ -35,15 +35,14 @@ function sealEcies(plaintext, recipientEccPublicKey, serverRsaPublicKey) {
  
   const wrappedKey = rsa.oaepEncrypt(derivedKeyMaterial, serverRsaPublicKey);
  
-  // Sprint 2 scope: plaintext itself is also RSA-OAEP sealed directly
-  // (single chunk). Sprint 3 swaps this line for chunked-rsa.js so
-  // arbitrarily long post bodies are supported.
-  const sealedPayload = rsa.oaepEncrypt(plaintext, serverRsaPublicKey);
+  // CHANGED: chunked-rsa.js instead of a single direct oaepEncrypt call,
+  // so plaintext of any length (not just <= 190 bytes) is supported.
+  const sealedPayload = chunkedRsa.sealToBase64(plaintext, serverRsaPublicKey);
  
   return {
     ephemeralPublicKey: ecc.compressPoint(ephemeral.publicKey).toString('base64'),
     wrappedKey: wrappedKey.toString('base64'),
-    sealedPayload: sealedPayload.toString('base64'),
+    sealedPayload, // already base64 from chunkedRsa.sealToBase64
   };
 }
  
@@ -72,8 +71,8 @@ function openEcies(sealed, recipientEccPrivateKey, serverRsaPrivateKey) {
     );
   }
  
-  const sealedPayload = Buffer.from(sealed.sealedPayload, 'base64');
-  return rsa.oaepDecrypt(sealedPayload, serverRsaPrivateKey);
+  // CHANGED: chunked-rsa.js instead of a single direct oaepDecrypt call.
+  return chunkedRsa.openFromBase64(sealed.sealedPayload, serverRsaPrivateKey);
 }
  
 module.exports = { sealEcies, openEcies, deriveKeyMaterial };
