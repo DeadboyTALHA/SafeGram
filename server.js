@@ -14,6 +14,7 @@ const keyRoutes = require('./routes/keys');
 const postRoutes = require('./routes/posts');
 const { ensureMasterKeyPair } = require('./lib/keyManagement');
 const adminRoutes = require('./routes/admin');
+const profileRoutes = require('./routes/profile');
 
 // Ensure the database and schema exist before the server starts handling requests.
 initDb();
@@ -31,6 +32,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/keys', keyRoutes);
 app.use('/api/posts', postRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/profile', profileRoutes);
 
 app.listen(PORT, () => {
   console.log(`Server listening on http://localhost:${PORT}`);
