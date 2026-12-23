@@ -1,11 +1,11 @@
-
+// public/js/app.js — Sprint 3 complete version (full file)
 'use strict';
  
-async function postJson(url, body) {
+async function postJson(url, body, method = 'POST') {
   const response = await fetch(url, {
-    method: 'POST',
+    method,
     headers: { 'Content-Type': 'application/json' },
-    credentials: 'same-origin', // send/receive the session cookie
+    credentials: 'same-origin',
     body: JSON.stringify(body),
   });
   const data = await response.json();
@@ -15,44 +15,15 @@ async function postJson(url, body) {
   return data;
 }
  
-document.addEventListener('DOMContentLoaded', () => {
-  const registerForm = document.getElementById('register-form');
-  if (registerForm) {
-    registerForm.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const formData = new FormData(registerForm);
-      try {
-        const result = await postJson('/api/auth/register', {
-          username: formData.get('username'),
-          email: formData.get('email'),
-          contact: formData.get('contact'),
-          password: formData.get('password'),
-        });
-        showTotpSetup(result);
-      } catch (err) {
-        showError(registerForm, err.message);
-      }
-    });
+async function getJson(url) {
+  const response = await fetch(url, { credentials: 'same-origin' });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error || 'Request failed');
   }
+  return data;
+}
  
-  const loginForm = document.getElementById('login-form');
-  if (loginForm) {
-    loginForm.addEventListener('submit', async (event) => {
-      event.preventDefault();
-      const formData = new FormData(loginForm);
-      try {
-        const result = await postJson('/api/auth/login', {
-          username: formData.get('username'),
-          password: formData.get('password'),
-        });
-        showTotpPrompt(result.pendingLoginToken);
-      } catch (err) {
-        showError(loginForm, err.message);
-      }
-    });
-  }
-});
-
 function showError(form, message) {
   let errorBox = form.querySelector('.alert-danger');
   if (!errorBox) {
@@ -93,9 +64,127 @@ function showTotpPrompt(pendingLoginToken) {
     const code = document.getElementById('totp-code').value;
     try {
       await postJson('/api/auth/login/verify-2fa', { pendingLoginToken, totpCode: code });
-      window.location.href = '/'; // Sprint 3 will add a real feed page here
+      window.location.href = '/feed.html';
     } catch (err) {
       showError(document.getElementById('totp-form'), err.message);
     }
   });
 }
+ 
+// --- Sprint 3: feed functions ---
+ 
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+ 
+async function loadFeed() {
+  const feedList = document.getElementById('feed-list');
+  try {
+    const posts = await getJson('/api/posts');
+    feedList.innerHTML = posts.map((post) => {
+      if (post.error) {
+        return `<div class="card p-3 mb-2 border-danger">
+          <p class="text-danger mb-0">⚠ ${escapeHtml(post.error)}</p>
+        </div>`;
+      }
+      return `<div class="card p-3 mb-2">
+        <p class="mb-1">${escapeHtml(post.content)}</p>
+        <small class="text-muted">Post #${post.id} · ${new Date(post.createdAt).toLocaleString()}</small>
+      </div>`;
+    }).join('');
+  } catch (err) {
+    feedList.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
+  }
+}
+ 
+document.addEventListener('DOMContentLoaded', () => {
+  const registerForm = document.getElementById('register-form');
+  if (registerForm) {
+    registerForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const formData = new FormData(registerForm);
+      try {
+        const result = await postJson('/api/auth/register', {
+          username: formData.get('username'),
+          email: formData.get('email'),
+          contact: formData.get('contact'),
+          password: formData.get('password'),
+        });
+        showTotpSetup(result);
+      } catch (err) {
+        showError(registerForm, err.message);
+      }
+    });
+  }
+ 
+  const loginForm = document.getElementById('login-form');
+  if (loginForm) {
+    loginForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const formData = new FormData(loginForm);
+      try {
+        const result = await postJson('/api/auth/login', {
+          username: formData.get('username'),
+          password: formData.get('password'),
+        });
+        showTotpPrompt(result.pendingLoginToken);
+      } catch (err) {
+        showError(loginForm, err.message);
+      }
+    });
+  }
+ 
+  const postForm = document.getElementById('post-form');
+  if (postForm) {
+    postForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const content = document.getElementById('post-content').value;
+      try {
+        await postJson('/api/posts', { content });
+        document.getElementById('post-content').value = '';
+        await loadFeed();
+      } catch (err) {
+        showError(postForm, err.message);
+      }
+    });
+  }
+ 
+  const profileForm = document.getElementById('profile-form');
+  if (profileForm) {
+    profileForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      try {
+        await postJson('/api/profile', {
+          email: document.getElementById('profile-email').value,
+          contact: document.getElementById('profile-contact').value,
+          bio: document.getElementById('profile-bio').value,
+        }, 'PATCH');
+        alert('Profile saved.');
+      } catch (err) {
+        showError(profileForm, err.message);
+      }
+    });
+  }
+ 
+  const logoutBtn = document.getElementById('logout-btn');
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', async () => {
+      await postJson('/api/auth/logout', {});
+      window.location.href = '/login.html';
+    });
+  }
+});
+ 
+async function loadProfile() {
+  try {
+    const profile = await getJson('/api/profile');
+    document.getElementById('profile-email').value = profile.email || '';
+    document.getElementById('profile-contact').value = profile.contact || '';
+    document.getElementById('profile-bio').value = profile.bio || '';
+  } catch (err) {
+    console.error('Failed to load profile:', err.message);
+  }
+}
+
