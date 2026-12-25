@@ -125,7 +125,7 @@ router.post('/login', (req, res) => {
  
   res.json({ pendingLoginToken, message: 'Password verified — enter your 2FA code' });
 });
-
+ 
 router.post('/login/verify-2fa', (req, res) => {
   const { pendingLoginToken, totpCode } = req.body;
   if (!pendingLoginToken || !totpCode) {
@@ -143,7 +143,12 @@ router.post('/login/verify-2fa', (req, res) => {
   const totp = require('../crypto/totp');
   const secretBytes = totp.base32Decode(totpSecretBase32);
  
-  const result = totp.verifyTotp(totpCode, secretBytes, { window: 1 });
+  // Sprint 7: widened from window: 1 (±30s) to window: 2 (±60s). The
+  // narrower window was RFC-compliant but unforgiving for a human typing
+  // a manually-generated code during normal use/testing -- by the time
+  // the code is generated, read, and typed in, 30s can already be gone.
+  // ±60s is still a small, deliberate window, not an open one.
+  const result = totp.verifyTotp(totpCode, secretBytes, { window: 2 });
   if (!result.valid) {
     return res.status(401).json({ error: 'Invalid 2FA code' });
   }
