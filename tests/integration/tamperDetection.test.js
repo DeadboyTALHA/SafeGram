@@ -1,15 +1,12 @@
+// tests/integration/tamperDetection.test.js
 'use strict';
  
 const fs = require('fs');
 const path = require('path');
  
-// Use a dedicated test database file so this test never touches the
-// real data/app.db a developer might be using for manual testing.
 const TEST_DB_PATH = path.join(__dirname, 'tamper-test.db');
 process.env.DB_PATH = TEST_DB_PATH;
 process.env.SESSION_SECRET = 'test-secret-for-tamper-detection';
- 
-const Database = require('better-sqlite3');
  
 describe('MAC verification-on-read — tamper detection (requirement #8)', () => {
   let db, keyManagement, postCrypto, userId;
@@ -17,8 +14,6 @@ describe('MAC verification-on-read — tamper detection (requirement #8)', () =>
   beforeAll(() => {
     if (fs.existsSync(TEST_DB_PATH)) fs.unlinkSync(TEST_DB_PATH);
  
-    // Fresh require() calls so each module picks up the test DB_PATH
-    // above rather than any already-cached connection.
     jest.resetModules();
     db = require('../../config/db');
     const { initDb } = require('../../db/init');
@@ -29,8 +24,8 @@ describe('MAC verification-on-read — tamper detection (requirement #8)', () =>
  
     keyManagement.ensureMasterKeyPair();
     const insertUser = db.prepare(`
-      INSERT INTO users (username_enc, password_hash, password_salt, password_iters, mac_tag)
-      VALUES ('dummy', 'dummy', 'dummy', 1, 'dummy')
+      INSERT INTO users (username_enc, password_hash, mac_tag)
+      VALUES ('dummy', 'dummy', 'dummy')
     `);
     const result = insertUser.run();
     userId = result.lastInsertRowid;
@@ -38,6 +33,13 @@ describe('MAC verification-on-read — tamper detection (requirement #8)', () =>
   }, 30000);
  
   afterAll(() => {
+    // Close the connection explicitly BEFORE deleting the file — this
+    // is what config/db.js's new closeForTests() is for (§3.1). Without
+    // this, better-sqlite3 can still hold the file open, and
+    // fs.unlinkSync throws EBUSY on some systems/timings.
+    if (db && typeof db.closeForTests === 'function') {
+      db.closeForTests();
+    }
     if (fs.existsSync(TEST_DB_PATH)) fs.unlinkSync(TEST_DB_PATH);
   });
  
@@ -61,8 +63,6 @@ describe('MAC verification-on-read — tamper detection (requirement #8)', () =>
     `).run(userId, contentEnc, macTag);
     const postId = result.lastInsertRowid;
  
-    // Simulate an attacker (or database corruption) flipping one
-    // character directly in storage, bypassing the application entirely.
     const row = db.prepare(`SELECT * FROM posts WHERE id = ?`).get(postId);
     const tamperedContentEnc = row.content_enc.slice(0, -1) +
       (row.content_enc.slice(-1) === 'A' ? 'B' : 'A');
@@ -81,7 +81,7 @@ describe('MAC verification-on-read — tamper detection (requirement #8)', () =>
     `).run(userId, contentEnc, macTag);
     const postId = result.lastInsertRowid;
  
-    const forgedMacTag = '0'.repeat(64); // an attacker-guessed tag, not derived from the real HMAC key
+    const forgedMacTag = '0'.repeat(64);
     db.prepare(`UPDATE posts SET mac_tag = ? WHERE id = ?`).run(forgedMacTag, postId);
  
     const tamperedRow = db.prepare(`SELECT * FROM posts WHERE id = ?`).get(postId);

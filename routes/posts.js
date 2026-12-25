@@ -60,7 +60,7 @@ router.get('/', requireSession, (req, res) => {
       posts.push(readAndVerifyPost(row));
     } catch (err) {
       // A tampered post is excluded from the feed rather than crashing
-      // the whole request — the audit_log entry (written inside
+      // the whole request -- the audit_log entry (written inside
       // readAndVerifyPost) is what the admin uses to investigate.
       posts.push({ id: row.id, error: 'This post failed integrity verification and cannot be displayed.' });
     }

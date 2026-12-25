@@ -1,4 +1,3 @@
-// public/js/app.js — Sprint 3 complete version (full file)
 'use strict';
  
 async function postJson(url, body, method = 'POST') {
@@ -25,6 +24,8 @@ async function getJson(url) {
 }
  
 function showError(form, message) {
+  const successBox = form.querySelector('.alert-success');
+  if (successBox) successBox.remove();
   let errorBox = form.querySelector('.alert-danger');
   if (!errorBox) {
     errorBox = document.createElement('div');
@@ -32,6 +33,28 @@ function showError(form, message) {
     form.appendChild(errorBox);
   }
   errorBox.textContent = message;
+}
+ 
+/**
+ * Shows a dismissal-free inline success message inside a form, the same
+ * way showError shows inline errors. Added in Sprint 5 to replace the
+ * old blocking alert('Profile saved.') call: a native alert() pauses
+ * the whole page on its own dialog thread, which raced against
+ * Playwright's page.reload() in tests/e2e/posts.spec.js (the reload
+ * could fire before the dialog ever appeared, or the dialog could fire
+ * after the page had already started navigating away). An inline
+ * message removes the race entirely and matches how errors are shown.
+ */
+function showSuccess(form, message) {
+  const errorBox = form.querySelector('.alert-danger');
+  if (errorBox) errorBox.remove();
+  let successBox = form.querySelector('.alert-success');
+  if (!successBox) {
+    successBox = document.createElement('div');
+    successBox.className = 'alert alert-success mt-3';
+    form.appendChild(successBox);
+  }
+  successBox.textContent = message;
 }
  
 function showTotpSetup(registerResult) {
@@ -161,7 +184,7 @@ document.addEventListener('DOMContentLoaded', () => {
           contact: document.getElementById('profile-contact').value,
           bio: document.getElementById('profile-bio').value,
         }, 'PATCH');
-        alert('Profile saved.');
+        showSuccess(profileForm, 'Profile saved.');
       } catch (err) {
         showError(profileForm, err.message);
       }
@@ -187,4 +210,3 @@ async function loadProfile() {
     console.error('Failed to load profile:', err.message);
   }
 }
-
