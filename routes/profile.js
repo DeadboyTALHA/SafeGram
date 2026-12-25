@@ -7,6 +7,9 @@ const { requireSession } = require('../middleware/requireSession');
 const { sealRow, verifyRowSeal, encryptField, decryptField } = require('../lib/userCrypto');
  
 router.get('/', requireSession, (req, res) => {
+  // Sprint 6: this response carries decrypted PII (email, contact, bio)
+  // -- make sure no cache (browser or intermediary) ever stores it.
+  res.set('Cache-Control', 'no-store');
   const row = db.prepare(`SELECT * FROM profiles WHERE user_id = ?`).get(req.session.userId);
   if (!row) return res.status(404).json({ error: 'Profile not found' });
  
@@ -26,6 +29,7 @@ router.get('/', requireSession, (req, res) => {
 });
  
 router.patch('/', requireSession, (req, res) => {
+  res.set('Cache-Control', 'no-store');
   const { email, contact, bio } = req.body;
  
   const existing = db.prepare(`SELECT * FROM profiles WHERE user_id = ?`).get(req.session.userId);

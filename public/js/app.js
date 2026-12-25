@@ -201,6 +201,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
  
 async function loadProfile() {
+  const form = document.getElementById('profile-form');
   try {
     const profile = await getJson('/api/profile');
     document.getElementById('profile-email').value = profile.email || '';
@@ -208,5 +209,11 @@ async function loadProfile() {
     document.getElementById('profile-bio').value = profile.bio || '';
   } catch (err) {
     console.error('Failed to load profile:', err.message);
+  } finally {
+    if (form) {
+      form.querySelectorAll('input, textarea, button[type="submit"]').forEach((el) => {
+        el.disabled = false;
+      });
+    }
   }
 }

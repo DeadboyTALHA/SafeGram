@@ -21,20 +21,26 @@
   <main class="container mt-4" style="max-width: 500px;">
     <!-- [SCREENSHOT: profile page with email, contact, bio fields] -->
     <h3 class="mb-3">My Profile</h3>
+    <!-- Sprint 6: every field (and the button) starts disabled. They are
+         re-enabled only once loadProfile()'s GET has actually populated
+         them -- see public/js/app.js. This closes a real race: without
+         it, a fast edit (or just a normal network delay) could have the
+         GET's old values land *after* the user already started typing,
+         silently wiping out whatever they had just entered. -->
     <form id="profile-form">
       <div class="mb-3">
         <label class="form-label" for="profile-email">Email</label>
-        <input class="form-control" id="profile-email" type="email" />
+        <input class="form-control" id="profile-email" type="email" disabled />
       </div>
       <div class="mb-3">
         <label class="form-label" for="profile-contact">Contact number</label>
-        <input class="form-control" id="profile-contact" type="text" />
+        <input class="form-control" id="profile-contact" type="text" disabled />
       </div>
       <div class="mb-3">
         <label class="form-label" for="profile-bio">Bio</label>
-        <textarea class="form-control" id="profile-bio" rows="3" maxlength="300"></textarea>
+        <textarea class="form-control" id="profile-bio" rows="3" maxlength="300" disabled></textarea>
       </div>
-      <button class="btn btn-primary" type="submit">Save changes</button>
+      <button class="btn btn-primary" type="submit" disabled>Save changes</button>
     </form>
   </main>
  
@@ -42,4 +48,3 @@
   <script>loadProfile();</script>
 </body>
 </html>
-
