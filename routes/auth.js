@@ -8,6 +8,7 @@ const { hashPassword, verifyPassword } = require('../crypto/password');
 const { sealRow, verifyRowSeal, encryptField, decryptField } = require('../lib/userCrypto');
 const { generateUserKeyPair } = require('../lib/keyManagement');
 const totp = require('../crypto/totp');
+const { requireSession } = require('../middleware/requireSession');
  
 // In-memory map of pending (password-verified, 2FA-not-yet-done) logins.
 // Keyed by a short-lived random token, not tied to any cookie yet, so no
@@ -182,6 +183,16 @@ router.post('/logout', (req, res) => {
     res.clearCookie('sid');
     res.json({ message: 'Logged out' });
   });
+});
+ 
+// Sprint 8: GET /api/auth/me -- lets the frontend ask "who am I, and
+// what is my role" on any page load, not just the one moment right
+// after login. This is what decides whether the Admin nav link shows
+// up at all (public/js/app.js) -- a non-admin never even sees it,
+// though the actual admin-only routes are the real enforcement either
+// way (middleware/rbac.js), not this.
+router.get('/me', requireSession, (req, res) => {
+  res.json({ userId: req.session.userId, role: req.session.role });
 });
  
 module.exports = router;
