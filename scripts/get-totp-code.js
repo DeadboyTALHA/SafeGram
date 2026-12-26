@@ -1,6 +1,3 @@
-// scripts/get-totp-code.js
-// Usage: node scripts/get-totp-code.js <base32-secret>
-// Example: node scripts/get-totp-code.js H2TQV2GJPXIIZMUJEUX7T66O5ZBD5IGI
 'use strict';
  
 const totp = require('../crypto/totp');

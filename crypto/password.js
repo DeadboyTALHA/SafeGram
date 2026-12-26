@@ -1,7 +1,3 @@
-// crypto/password.js
-// Salted, iterated password hashing using our HMAC-SHA256.
-// Uses crypto.timingSafeEqual only (the permitted built-in).
-
 'use strict';
 
 const { timingSafeEqual } = require('crypto');

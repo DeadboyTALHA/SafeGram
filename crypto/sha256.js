@@ -1,7 +1,3 @@
-// crypto/sha256.js
-// FIPS 180-4 SHA-256 implemented from scratch.
-// No Node crypto built-ins used in this file.
-
 'use strict';
 
 const K = new Uint32Array([
@@ -35,14 +31,11 @@ function sha256(input) {
   const msg = toBuffer(input);
   const bitLen = BigInt(msg.length) * 8n;
 
-  // Padding: 0x80, zeros, 8-byte big-endian bit length.
-  // Total padded length is a multiple of 64 bytes.
   const padLen = (((msg.length + 9 + 63) >> 6) << 6);
   const padded = Buffer.alloc(padLen);
   msg.copy(padded, 0);
   padded[msg.length] = 0x80;
 
-  // Write 64-bit big-endian length at the end
   for (let i = 0; i < 8; i++) {
     padded[padLen - 1 - i] = Number((bitLen >> BigInt(8 * i)) & 0xffn);
   }
@@ -107,9 +100,6 @@ function sha256(input) {
   return out;
 }
 
-/**
- * Convenience hex digest.
- */
 function sha256Hex(input) {
   return sha256(input).toString('hex');
 }

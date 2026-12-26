@@ -1,7 +1,3 @@
-// crypto/bigint.js
-// Big-integer helpers for RSA/ECC (used starting Sprint 2).
-// Pure BigInt math - no Node crypto built-ins except crypto.randomBytes.
-
 'use strict';
 
 const { randomBytes } = require('crypto');
@@ -25,10 +21,6 @@ function modpow(base, exp, mod) {
   return result;
 }
 
-/**
- * Extended Euclidean algorithm.
- * Returns [g, x, y] such that a*x + b*y = g = gcd(a, b).
- */
 function extendedEuclid(a, b) {
   if (b === 0n) return [a, 1n, 0n];
   const [g, x1, y1] = extendedEuclid(b, a % b);
@@ -37,10 +29,6 @@ function extendedEuclid(a, b) {
   return [g, x, y];
 }
 
-/**
- * Modular multiplicative inverse of a mod m.
- * Throws if no inverse exists (gcd(a, m) !== 1).
- */
 function modinv(a, m) {
   a = ((a % m) + m) % m;
   const [g, x] = extendedEuclid(a, m);
@@ -67,11 +55,6 @@ function bigIntToBytes(num, length) {
   return out;
 }
 
-/**
- * Generates a cryptographically random BigInt uniformly distributed
- * in [min, max]. Uses crypto.randomBytes only (permitted), with
- * rejection sampling to avoid modulo bias.
- */
 function randomBigIntInRange(min, max) {
   const range = max - min + 1n;
   const bitLength = range.toString(2).length;
@@ -88,9 +71,6 @@ function randomBigIntInRange(min, max) {
   return min + result;
 }
 
-/**
- * Miller-Rabin primality test.
- */
 function isProbablePrime(n, rounds = 40) {
   if (n < 2n) return false;
   const smallPrimes = [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n];
@@ -99,7 +79,6 @@ function isProbablePrime(n, rounds = 40) {
     if (n % p === 0n) return false;
   }
 
-  // Write n - 1 = 2^r * d with d odd
   let d = n - 1n;
   let r = 0n;
   while (d % 2n === 0n) {

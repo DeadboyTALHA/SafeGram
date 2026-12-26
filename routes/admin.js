@@ -22,11 +22,7 @@ router.post('/users/:id/deactivate', requireSession, requireRole('admin'), (req,
     .run(req.session.userId, `deactivated user ${targetId}`);
   res.json({ message: `All sessions for user ${targetId} invalidated` });
 });
- 
-// Sprint 8: GET /api/admin/users -- every registered account, with its
-// role. Usernames are encrypted at rest, so this decrypts each one to
-// display it -- the same cost every other admin-facing list in this
-// app already pays.
+
 router.get('/users', requireSession, requireRole('admin'), (req, res) => {
   const rows = db.prepare(`SELECT id, username_enc, role, created_at FROM users ORDER BY id`).all();
   res.json(rows.map((r) => ({
@@ -36,12 +32,7 @@ router.get('/users', requireSession, requireRole('admin'), (req, res) => {
     createdAt: r.created_at,
   })));
 });
- 
-// Sprint 8: PATCH /api/admin/users/:id/role { role: 'admin' | 'user' }
-// This is the only way an account can ever become an admin -- there is
-// still no self-serve path, you must already be an admin to grant it.
-// Refuses to demote the only remaining admin, so the system can never
-// lock itself out of its own admin dashboard.
+
 router.patch('/users/:id/role', requireSession, requireRole('admin'), (req, res) => {
   const targetId = Number(req.params.id);
   const { role } = req.body;
@@ -65,15 +56,7 @@ router.patch('/users/:id/role', requireSession, requireRole('admin'), (req, res)
  
   res.json({ message: `User ${targetId} is now '${role}'` });
 });
- 
-// Sprint 8: GET /api/admin/posts -- metadata for every post in the
-// system, for moderation. Deliberately does NOT attempt to decrypt any
-// post's content: the admin role grants administrative capabilities
-// (see this file), not a bypass of the friends-only encryption -- an
-// admin who is not a recipient of a given post is exactly as unable to
-// read it as anyone else. Moderation here works on metadata (who
-// posted, when, how many people can currently read it) and the ability
-// to remove a post outright, which needs no decryption at all.
+
 router.get('/posts', requireSession, requireRole('admin'), (req, res) => {
   const rows = db.prepare(`
     SELECT p.id, p.user_id, p.created_at, u.username_enc,
@@ -88,10 +71,7 @@ router.get('/posts', requireSession, requireRole('admin'), (req, res) => {
     recipientCount: r.recipient_count,
   })));
 });
- 
-// Sprint 8: DELETE /api/admin/posts/:id -- removes a post and, via the
-// posts->post_envelopes foreign key's ON DELETE CASCADE, every envelope
-// that went with it. No decryption needed or attempted.
+
 router.delete('/posts/:id', requireSession, requireRole('admin'), (req, res) => {
   const row = db.prepare(`SELECT id FROM posts WHERE id = ?`).get(req.params.id);
   if (!row) return res.status(404).json({ error: 'Post not found' });

@@ -1,11 +1,7 @@
-
-// crypto/ecc.js (part 1 of 4 — curve parameters & point arithmetic)
 'use strict';
 
 const { modpow, modinv, randomBigIntInRange, bytesToBigInt, bigIntToBytes } = require('./bigint');
 const { sha256 } = require('./sha256');
-
-// NIST P-256 (secp256r1) domain parameters, FIPS 186-5 Appendix A.2.
 const P = 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn;
 const A = 0xffffffff00000001000000000000000000000000fffffffffffffffffffffffcn;
 const B = 0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604bn;
@@ -16,15 +12,10 @@ const N = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n; /
 const G = { x: Gx, y: Gy, infinity: false };
 const INFINITY = { x: 0n, y: 0n, infinity: true };
 
-/** Modular inverse specifically mod the curve prime P. */
 function invModP(x) {
   return modinv(x, P);
 }
 
-/**
- * Adds two points on the curve (SEC 1 v2.0 section 2.2.1).
- * Handles P === Q (doubling) and point-at-infinity as special cases.
- */
 function pointAdd(p1, p2) {
   if (p1.infinity) return p2;
   if (p2.infinity) return p1;
@@ -43,9 +34,6 @@ function pointAdd(p1, p2) {
   return { x: ((x3 % P) + P) % P, y: ((y3 % P) + P) % P, infinity: false };
 }
 
-/**
- * Doubles a point on the curve (SEC 1 v2.0 section 2.2.1).
- */
 function pointDouble(p1) {
   if (p1.infinity) return INFINITY;
   if (p1.y === 0n) return INFINITY;
@@ -75,8 +63,6 @@ function scalarMult(k, point) {
   }
   return result;
 }
-
-// crypto/ecc.js (part 2 of 4 — key generation, point encoding)
 
 /**
  * Generates an ECC key pair on P-256.
@@ -121,8 +107,6 @@ function decompressPoint(compressed) {
   return { x, y, infinity: false };
 }
 
-// crypto/ecc.js (part 3 of 4 — ECDH)
-
 /**
  * Elliptic Curve Diffie-Hellman: derives a shared secret point from
  * one side's private key and the other side's public key (SEC 1 v2.0
@@ -140,8 +124,6 @@ function ecdh(privateKey, theirPublicKey) {
   }
   return sharedPoint.x;
 }
-
-// crypto/ecc.js (part 4 of 4 — ECDSA)
 
 /**
  * ECDSA signing (SEC 1 v2.0 section 4.1.3 / FIPS 186-5 section 6.4).

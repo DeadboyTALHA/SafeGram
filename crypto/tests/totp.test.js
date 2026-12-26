@@ -1,4 +1,3 @@
-// crypto/tests/totp.test.js
 const { hotp, totp, verifyTotp, base32Encode, base32Decode } = require('../totp');
  
 describe('TOTP (RFC 6238, from scratch)', () => {

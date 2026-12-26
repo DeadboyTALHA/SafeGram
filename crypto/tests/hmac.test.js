@@ -1,6 +1,3 @@
-// crypto/tests/hmac.test.js
-// RFC 4231 test vectors for HMAC-SHA256.
-
 'use strict';
 
 const { hmacSha256Hex } = require('../hmac');

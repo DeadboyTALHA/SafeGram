@@ -1,4 +1,3 @@
-// server.js
 'use strict';
  
 require('dotenv').config();
@@ -15,11 +14,10 @@ const postRoutes = require('./routes/posts');
 const { ensureMasterKeyPair } = require('./lib/keyManagement');
 const adminRoutes = require('./routes/admin');
 const profileRoutes = require('./routes/profile');
-const friendsRoutes = require('./routes/friends'); // Sprint 8
- 
-// Ensure the database and schema exist before the server starts handling requests.
+const friendsRoutes = require('./routes/friends');
+
 initDb();
-ensureMasterKeyPair(); // <-- new: generates the server RSA master key on first boot
+ensureMasterKeyPair();
  
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -34,8 +32,8 @@ app.use('/api/keys', keyRoutes);
 app.use('/api/posts', postRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/profile', profileRoutes);
-app.use('/api/friends', friendsRoutes); // Sprint 8
- 
+app.use('/api/friends', friendsRoutes);
+
 app.listen(PORT, () => {
   console.log(`Server listening on http://localhost:${PORT}`);
 });

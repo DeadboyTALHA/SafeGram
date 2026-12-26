@@ -1,4 +1,3 @@
-<!-- public/admin.html -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -25,9 +24,8 @@
   </nav>
  
   <main class="container mt-4" style="max-width: 900px;">
-    <!-- [SCREENSHOT: admin dashboard -- users table, posts table, audit log] -->
     <h3 class="mb-1">Admin Dashboard</h3>
-    <p class="text-muted">Visible and usable only with the admin role (requirement #11) -- every action below is also re-checked server-side by requireRole('admin'), regardless of what this page shows.</p>
+    <p class="text-muted">Visible and usable only by the admin.</p>
     <div id="admin-denied" class="alert alert-danger d-none">
       You do not have access to this page. <a href="/feed.html">Back to feed</a>.
     </div>

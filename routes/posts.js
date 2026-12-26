@@ -1,4 +1,3 @@
-// routes/posts.js
 'use strict';
  
 const express = require('express');
@@ -13,16 +12,7 @@ function authorUsernameFor(userId) {
   const row = db.prepare(`SELECT username_enc FROM users WHERE id = ?`).get(userId);
   return row ? decryptField(row.username_enc) : '(unknown)';
 }
- 
-/**
- * Seals one envelope per person currently allowed to read postId's
- * content -- the author plus every current friend of the author -- and
- * replaces whatever envelopes already existed for that post (so editing
- * a post also extends it to any friend added since it was first
- * written). This is the entire mechanism behind "friends can read a
- * post, nobody else can": nobody outside this list gets a row at all,
- * and there is no other row anywhere that would let them decrypt it.
- */
+
 function sealEnvelopesForPost(postId, authorId, content) {
   db.prepare(`DELETE FROM post_envelopes WHERE post_id = ?`).run(postId);
   const recipientIds = [authorId, ...listFriendIds(authorId)];
@@ -36,15 +26,7 @@ function sealEnvelopesForPost(postId, authorId, content) {
   }
   return recipientIds.length;
 }
- 
-/**
- * Reads postRow for one specific viewer. Three outcomes, each handled
- * by the caller: a decrypted result; a thrown error with
- * code 'NOT_A_RECIPIENT' (viewer has no envelope -- not the author, not
- * a friend at post/edit time); or a thrown error with code 'TAMPERED'
- * (an envelope exists but its MAC tag no longer matches -- requirement
- * #8).
- */
+
 function readPostForViewer(postRow, viewerId) {
   const envelope = db.prepare(`
     SELECT * FROM post_envelopes WHERE post_id = ? AND recipient_user_id = ?
@@ -78,8 +60,7 @@ function readPostForViewer(postRow, viewerId) {
     updatedAt: postRow.updated_at,
   };
 }
- 
-/** Shapes one feed/single-post API response for a given viewer. */
+
 function describePostForViewer(postRow, viewerId) {
   try {
     return readPostForViewer(postRow, viewerId);

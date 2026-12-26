@@ -1,10 +1,3 @@
-// middleware/session.js
-// A custom express-session Store backed by the `sessions` SQLite table.
-// No built-in encryption is used here: the session ID itself is a
-// random opaque token (crypto.randomBytes, the permitted CSPRNG source)
-// and we store only its SHA-256 hash in the DB — never the raw token —
-// so a DB leak alone cannot be replayed as a valid cookie value.
-
 'use strict';
 
 const session = require('express-session');
@@ -93,12 +86,6 @@ class SqliteSessionStore extends session.Store {
   }
 }
 
-/**
- * Generates a long random opaque session ID. express-session will sign
- * this with SESSION_SECRET before placing it in the cookie — the raw
- * value itself is also never predictable since it comes straight from
- * the CSPRNG.
- */
 function genid() {
   return randomBytes(32).toString('hex');
 }

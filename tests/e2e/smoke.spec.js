@@ -1,4 +1,3 @@
-// tests/e2e/smoke.spec.js
 const { test, expect } = require('@playwright/test');
 
 test('home page loads and shows the app title', async ({ page }) => {

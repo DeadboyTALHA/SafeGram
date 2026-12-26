@@ -1,4 +1,3 @@
-// crypto/tests/ecc.test.js
 const {
   generateKeyPair, compressPoint, decompressPoint, ecdh, ecdsaSign, ecdsaVerify, scalarMult, G,
 } = require('../ecc');

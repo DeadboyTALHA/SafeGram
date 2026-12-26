@@ -1,15 +1,10 @@
-// tests/e2e/posts.spec.js
 const { test, expect } = require('@playwright/test');
 const { computeTotpForTest } = require('../helpers/totpHelper');
  
 function randomUsername() {
   return `e2e_post_user_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
 }
- 
-/**
- * Registers and logs in a fresh user, returning the page already past
- * the 2FA step — shared setup for every test in this file.
- */
+
 async function registerAndLogin(page) {
   const username = randomUsername();
   const password = 'CorrectHorseBatteryStaple9!';
@@ -60,9 +55,6 @@ test('profile email and bio can be updated and are reloaded correctly', async ({
   await page.fill('#profile-bio', 'Security student, SafeGram contributor.');
  
   await page.click('#profile-form button[type="submit"]');
-  // Sprint 5: wait for the inline success message (app.js no longer
-  // calls alert()) before reloading, so there is no race between a
-  // native dialog and the page navigation.
   await expect(page.locator('#profile-form .alert-success')).toContainText('Profile saved.', { timeout: 7000 });
  
   await page.reload();

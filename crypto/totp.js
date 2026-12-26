@@ -1,4 +1,3 @@
-
 'use strict';
 
 const { hmacSha256 } = require('./hmac');
@@ -100,10 +99,6 @@ function totp(secret, opts = {}) {
   return hotp(secret, counter, digits);
 }
 
-/**
- * Generates a fresh random TOTP secret (raw bytes).
- * Uses crypto.randomBytes only (permitted CSPRNG source).
- */
 function generateSecret(byteLength = 20) {
   return randomBytes(byteLength);
 }
@@ -138,11 +133,6 @@ function verifyTotp(code, secret, opts = {}) {
   return { valid: false, matchedStep: null };
 }
 
-/**
- * Builds the otpauth:// URI that a QR-code generator can render
- * (RFC 6238 does not standardize this URI, but it is the de-facto
- * format every authenticator app expects).
- */
 function buildOtpauthUri(secretBase32, accountName, issuer = 'SecureCryptoApp') {
   const label = encodeURIComponent(`${issuer}:${accountName}`);
   return `otpauth://totp/${label}?secret=${secretBase32}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA256&digits=6&period=30`;

@@ -1,4 +1,3 @@
-// crypto/tests/ecies.test.js
 const { sealEcies, openEcies } = require('../ecies');
 const ecc = require('../ecc');
 const rsa = require('../rsa');

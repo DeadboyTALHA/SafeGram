@@ -1,7 +1,3 @@
-// crypto/salt.js
-// CSPRNG salt generator.
-// Uses crypto.randomBytes only (the permitted built-in).
-
 'use strict';
 
 const { randomBytes } = require('crypto');

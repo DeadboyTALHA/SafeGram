@@ -1,4 +1,3 @@
-
 'use strict';
 
 const {
@@ -8,20 +7,15 @@ const {
 const { sha256 } = require('./sha256');
 const { randomBytes } = require('crypto');
 
-const PUBLIC_EXPONENT = 65537n; // standard choice (0x10001), small + secure
+const PUBLIC_EXPONENT = 65537n;
 
-/**
- * Generates a random prime of approximately the given bit length,
- * guaranteed odd and with the top bit set (so the product of two
- * such primes has the expected total bit length).
- */
 function generatePrime(bitLength) {
   while (true) {
     const min = 1n << BigInt(bitLength - 1);
     const max = (1n << BigInt(bitLength)) - 1n;
     let candidate = randomBigIntInRange(min, max);
-    candidate |= 1n; // force odd
-    candidate |= min; // force top bit set
+    candidate |= 1n;
+    candidate |= min;
     if (isProbablePrime(candidate, 40)) {
       return candidate;
     }
@@ -40,16 +34,15 @@ function generateKeyPair(bits = 2048) {
   while (true) {
     p = generatePrime(halfBits);
     q = generatePrime(halfBits);
-    if (p === q) continue; // vanishingly unlikely, but guard anyway
+    if (p === q) continue;
 
     n = p * q;
     const phiCandidate = (p - 1n) * (q - 1n);
 
-    // e must be coprime with phi(n); 65537 almost always is, but check
     try {
       d = modinv(PUBLIC_EXPONENT, phiCandidate);
     } catch (err) {
-      continue; // no inverse exists for this p,q pair — retry
+      continue;
     }
 
     phi = phiCandidate;
@@ -62,10 +55,6 @@ function generateKeyPair(bits = 2048) {
   };
 }
 
-/**
- * MGF1 mask generation function (RFC 8017 Appendix B.2.1),
- * built on our own sha256.
- */
 function mgf1(seed, maskLength) {
   const hLen = 32;
   const chunks = [];
@@ -153,7 +142,6 @@ function oaepDecrypt(ciphertext, privateKey) {
     throw new Error('oaepDecrypt: lHash mismatch — corrupted ciphertext or wrong key');
   }
 
-  // Find the 0x01 separator after the zero padding string
   let i = hLen;
   while (i < dataBlock.length && dataBlock[i] === 0x00) i++;
   if (dataBlock[i] !== 0x01) {
@@ -163,8 +151,6 @@ function oaepDecrypt(ciphertext, privateKey) {
   return dataBlock.subarray(i + 1);
 }
 
-// DER prefix for SHA-256 in a DigestInfo structure (RFC 8017 section 9.2,
-// the standard fixed ASN.1 prefix used before the raw 32-byte digest).
 const SHA256_DIGEST_INFO_PREFIX = Buffer.from(
   '3031300d060960864801650304020105000420', 'hex'
 );
@@ -221,8 +207,6 @@ function pkcs1Verify(message, signature, publicKey) {
   return encoded.equals(expected);
 }
 
-// crypto/rsa.js — final export block (replaces the individual
-// module.exports lines shown inline above)
 module.exports = {
   generateKeyPair,
   PUBLIC_EXPONENT,

@@ -1,14 +1,3 @@
-// scripts/get-login-code.js
-// Usage: node scripts/get-login-code.js <username>
-//
-// Looks up <username> directly in data/app.db -- the same way routes/auth.js's
-// own /login handler does (usernames are encrypted at rest, so this decrypts
-// every row to find the match) -- decrypts that account's real, stored TOTP
-// secret with the live master key, and prints the code that is valid RIGHT
-// NOW. This replaces manually copying a 32-character base32 secret out of
-// the registration screen and into scripts/get-totp-code.js by hand, which
-// is an easy way to mistype a character and get a code that will never
-// verify, with no error message telling you that's what happened.
 'use strict';
  
 require('dotenv').config();

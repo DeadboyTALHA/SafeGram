@@ -32,7 +32,7 @@ router.post('/rotate', requireSession, (req, res) => {
 router.get('/all', requireSession, requireRole('admin'), (req, res) => {
   const db = require('../config/db');
   const rows = db.prepare(`SELECT id, owner_type, owner_id, algorithm, version, is_active, created_at FROM keys`).all();
-  res.json(rows); // note: public_key only in practice, never private_key_enc — see below
+  res.json(rows);
 });
 
 module.exports = router;

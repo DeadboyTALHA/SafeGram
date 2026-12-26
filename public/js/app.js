@@ -1,4 +1,3 @@
-
 'use strict';
  
 async function postJson(url, body, method = 'POST') {
@@ -35,17 +34,7 @@ function showError(form, message) {
   }
   errorBox.textContent = message;
 }
- 
-/**
- * Shows a dismissal-free inline success message inside a form, the same
- * way showError shows inline errors. Added in Sprint 5 to replace the
- * old blocking alert('Profile saved.') call: a native alert() pauses
- * the whole page on its own dialog thread, which raced against
- * Playwright's page.reload() in tests/e2e/posts.spec.js (the reload
- * could fire before the dialog ever appeared, or the dialog could fire
- * after the page had already started navigating away). An inline
- * message removes the race entirely and matches how errors are shown.
- */
+
 function showSuccess(form, message) {
   const errorBox = form.querySelector('.alert-danger');
   if (errorBox) errorBox.remove();
@@ -95,8 +84,6 @@ function showTotpPrompt(pendingLoginToken) {
   });
 }
  
-// --- Sprint 3: feed functions ---
- 
 function escapeHtml(str) {
   const div = document.createElement('div');
   div.textContent = str;
@@ -116,11 +103,6 @@ async function loadFeed() {
         </div>`;
       }
       if (post.locked) {
-        // Sprint 8: no envelope exists for us on this post -- we are
-        // not its author and were not a friend of its author at post
-        // (or edit) time. Nothing below ever decrypts; cipherSample is
-        // the author's own raw ciphertext, shown as proof this really
-        // is encrypted data and not just a hidden post.
         const sample = escapeHtml((post.cipherSample || '').slice(0, 48));
         return `<div class="card p-3 mb-2 bg-light">
           <small class="text-muted">${byline}</small>
@@ -215,11 +197,7 @@ document.addEventListener('DOMContentLoaded', () => {
       window.location.href = '/login.html';
     });
   }
- 
-  // Sprint 8: show the Admin nav link only for an admin session. The
-  // real enforcement is server-side (middleware/rbac.js) on every
-  // admin route regardless -- this only avoids showing a link that
-  // would just 403 for anyone else.
+
   const adminNavLink = document.getElementById('admin-nav-link');
   if (adminNavLink) {
     getJson('/api/auth/me')
@@ -253,10 +231,6 @@ async function loadProfile() {
   } catch (err) {
     console.error('Failed to load profile:', err.message);
   } finally {
-    // Sprint 6: only now -- after the fields above hold the real,
-    // just-loaded values (or we've given up trying) -- is it safe to
-    // let the user type into them or press Save. See profile.html for
-    // why they start disabled.
     if (form) {
       form.querySelectorAll('input, textarea, button[type="submit"]').forEach((el) => {
         el.disabled = false;
@@ -264,10 +238,7 @@ async function loadProfile() {
     }
   }
 }
- 
- 
-// --- Sprint 8: friends page ---
- 
+
 async function loadFriendsPage() {
   const incomingBox = document.getElementById('incoming-requests');
   const friendsBox = document.getElementById('friends-list');
@@ -310,9 +281,7 @@ async function loadFriendsPage() {
     friendsBox.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
   }
 }
- 
-// --- Sprint 8: admin dashboard ---
- 
+
 async function loadAdminPage() {
   const denied = document.getElementById('admin-denied');
   const content = document.getElementById('admin-content');

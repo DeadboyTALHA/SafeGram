@@ -1,9 +1,6 @@
-// crypto/tests/rsa.test.js
 const { generateKeyPair, oaepEncrypt, oaepDecrypt, pkcs1Sign, pkcs1Verify } = require('../rsa');
  
 describe('RSA-2048 (from scratch) — round-trip tests', () => {
-  // Key generation is slow-ish (prime search); generate once and reuse
-  // across tests in this file.
   let keyPair;
   beforeAll(() => {
     keyPair = generateKeyPair(2048);

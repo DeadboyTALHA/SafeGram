@@ -32,18 +32,9 @@ describe('isValidKeyRow — Sprint 3 bug fix regression test', () => {
     };
     expect(isValidKeyRow(badRow, 'rsa')).toBe(false);
   });
- 
-  // --- Sprint 5 regression tests ------------------------------------
-  // The Sprint 3 fix above only ever tested kind='rsa'. It introduced a
-  // separate bug for kind='ecc': the original code called JSON.parse on
-  // both fields *before* branching on `kind`, so a genuine ECC row (a
-  // plain base64 string, not JSON) threw a SyntaxError on every single
-  // call and was always rejected. These tests cover the 'ecc' branch so
-  // that regression can never silently come back.
+
   test('accepts a well-formed ECC key row (plain base64 strings, not JSON)', () => {
     const goodEccRow = {
-      // Realistic shape: a base64 compressed point and a base64 RSA
-      // ciphertext -- neither one is JSON, which is the whole point.
       public_key: 'A4RJPqlOHL/CdrHZfzgziLHKLj73I2yV14jb/lTRkq9D',
       private_key_enc: 'kS3f9c+1pQm7xZ2vN8wL4rT6yU0oP5aB1dE7gH9iJ2k=',
     };

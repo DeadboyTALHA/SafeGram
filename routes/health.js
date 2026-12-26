@@ -1,4 +1,3 @@
-// routes/health.js
 'use strict';
 
 const express = require('express');

@@ -1,6 +1,3 @@
-// crypto/tests/password.test.js
-// Hash/verify round-trip and tamper tests for password hashing.
-
 'use strict';
 
 const {

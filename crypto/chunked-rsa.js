@@ -1,12 +1,6 @@
-// crypto/chunked-rsa.js
 'use strict';
  
 const rsa = require('./rsa');
- 
-// RSA-2048 + SHA-256 OAEP overhead: 2 * hLen + 2 = 66 bytes, leaving
-// 256 - 66 = 190 bytes per chunk. Kept a few bytes under that as a
-// safety margin in case a different (still 2048-bit) key is ever used
-// with a slightly different overhead calculation.
 const MAX_CHUNK_BYTES = 190;
  
 /**

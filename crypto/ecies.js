@@ -7,13 +7,7 @@ const { hmacSha256 } = require('./hmac');
 const { bigIntToBytes } = require('./bigint');
  
 const KDF_LABEL = Buffer.from('ECIES-KDF', 'utf8');
- 
-/**
- * Derives fixed-size key material from an ECDH shared-secret x-coordinate
- * using our own HMAC-SHA256 as a pseudorandom function. This is a hash
- * construction (MAC), not a cipher, so it does not introduce symmetric
- * encryption.
- */
+
 function deriveKeyMaterial(sharedSecretX) {
   const sharedSecretBytes = bigIntToBytes(sharedSecretX, 32);
   return hmacSha256(sharedSecretBytes, KDF_LABEL); // 32 bytes
@@ -70,8 +64,6 @@ function openEcies(sealed, recipientEccPrivateKey, serverRsaPrivateKey) {
       'been swapped or the payload is corrupted'
     );
   }
- 
-  // CHANGED: chunked-rsa.js instead of a single direct oaepDecrypt call.
   return chunkedRsa.openFromBase64(sealed.sealedPayload, serverRsaPrivateKey);
 }
  

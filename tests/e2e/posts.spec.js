@@ -1,15 +1,10 @@
-// tests/e2e/posts.spec.js
 const { test, expect } = require('@playwright/test');
 const { computeTotpForTest } = require('../helpers/totpHelper');
  
 function randomUsername() {
   return `e2e_post_user_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
 }
- 
-/**
- * Registers and logs in a fresh user, returning the page already past
- * the 2FA step — shared setup for every test in this file.
- */
+
 async function registerAndLogin(page) {
   const username = randomUsername();
   const password = 'CorrectHorseBatteryStaple9!';

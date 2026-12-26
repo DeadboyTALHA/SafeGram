@@ -1,4 +1,3 @@
-// crypto/tests/chunked-rsa.test.js
 const { chunkedEncrypt, chunkedDecrypt, sealToBase64, openFromBase64, MAX_CHUNK_BYTES } = require('../chunked-rsa');
 const rsa = require('../rsa');
  

@@ -1,4 +1,3 @@
-// tests/integration/tamperDetection.test.js
 'use strict';
  
 const path = require('path');

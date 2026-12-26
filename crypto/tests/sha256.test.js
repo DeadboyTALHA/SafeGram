@@ -1,6 +1,3 @@
-// crypto/tests/sha256.test.js
-// NIST CAVP known-answer tests for SHA-256.
-
 'use strict';
 
 const { sha256Hex } = require('../sha256');

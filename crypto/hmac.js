@@ -1,12 +1,8 @@
-// crypto/hmac.js
-// RFC 2104 HMAC built on our own sha256.js.
-// No Node crypto built-ins used in this file.
-
 'use strict';
 
 const { sha256 } = require('./sha256');
 
-const BLOCK_SIZE = 64; // SHA-256 block size in bytes
+const BLOCK_SIZE = 64;
 
 function toKeyBuffer(key) {
   if (Buffer.isBuffer(key)) return key;
@@ -24,12 +20,10 @@ function toKeyBuffer(key) {
 function hmacSha256(key, message) {
   let k = toKeyBuffer(key);
 
-  // If key longer than block size, hash it first
   if (k.length > BLOCK_SIZE) {
     k = sha256(k);
   }
 
-  // Pad key with zeros to block size
   const kBlock = Buffer.alloc(BLOCK_SIZE);
   k.copy(kBlock, 0);
 

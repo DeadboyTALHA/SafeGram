@@ -1,7 +1,3 @@
-// db/init.js
-// Runs schema.sql against the configured database on startup.
-// Safe to run repeatedly: every statement uses IF NOT EXISTS.
-
 'use strict';
 
 const fs = require('fs');
