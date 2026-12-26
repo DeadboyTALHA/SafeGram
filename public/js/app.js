@@ -1,3 +1,4 @@
+
 'use strict';
  
 async function postJson(url, body, method = 'POST') {
@@ -107,16 +108,32 @@ async function loadFeed() {
   try {
     const posts = await getJson('/api/posts');
     feedList.innerHTML = posts.map((post) => {
+      const byline = `@${escapeHtml(post.authorUsername)} · ${new Date(post.createdAt).toLocaleString()}`;
       if (post.error) {
         return `<div class="card p-3 mb-2 border-danger">
+          <small class="text-muted">${byline}</small>
           <p class="text-danger mb-0">⚠ ${escapeHtml(post.error)}</p>
         </div>`;
       }
+      if (post.locked) {
+        // Sprint 8: no envelope exists for us on this post -- we are
+        // not its author and were not a friend of its author at post
+        // (or edit) time. Nothing below ever decrypts; cipherSample is
+        // the author's own raw ciphertext, shown as proof this really
+        // is encrypted data and not just a hidden post.
+        const sample = escapeHtml((post.cipherSample || '').slice(0, 48));
+        return `<div class="card p-3 mb-2 bg-light">
+          <small class="text-muted">${byline}</small>
+          <p class="mb-1 font-monospace text-muted small" style="word-break: break-all;">🔒 ${sample}...</p>
+          <p class="mb-0 small">Encrypted — become friends with @${escapeHtml(post.authorUsername)} to read this post.</p>
+        </div>`;
+      }
       return `<div class="card p-3 mb-2">
+        <small class="text-muted">${byline}</small>
         <p class="mb-1">${escapeHtml(post.content)}</p>
-        <small class="text-muted">Post #${post.id} · ${new Date(post.createdAt).toLocaleString()}</small>
+        <small class="text-muted">Post #${post.id}</small>
       </div>`;
-    }).join('');
+    }).join('') || '<p class="text-muted">No posts yet.</p>';
   } catch (err) {
     feedList.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
   }
@@ -198,6 +215,32 @@ document.addEventListener('DOMContentLoaded', () => {
       window.location.href = '/login.html';
     });
   }
+ 
+  // Sprint 8: show the Admin nav link only for an admin session. The
+  // real enforcement is server-side (middleware/rbac.js) on every
+  // admin route regardless -- this only avoids showing a link that
+  // would just 403 for anyone else.
+  const adminNavLink = document.getElementById('admin-nav-link');
+  if (adminNavLink) {
+    getJson('/api/auth/me')
+      .then((me) => { if (me.role === 'admin') adminNavLink.classList.remove('d-none'); })
+      .catch(() => {});
+  }
+ 
+  const addFriendForm = document.getElementById('add-friend-form');
+  if (addFriendForm) {
+    addFriendForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const usernameInput = document.getElementById('friend-username');
+      try {
+        await postJson('/api/friends/requests', { username: usernameInput.value });
+        showSuccess(addFriendForm, `Friend request sent to ${usernameInput.value}.`);
+        usernameInput.value = '';
+      } catch (err) {
+        showError(addFriendForm, err.message);
+      }
+    });
+  }
 });
  
 async function loadProfile() {
@@ -210,10 +253,139 @@ async function loadProfile() {
   } catch (err) {
     console.error('Failed to load profile:', err.message);
   } finally {
+    // Sprint 6: only now -- after the fields above hold the real,
+    // just-loaded values (or we've given up trying) -- is it safe to
+    // let the user type into them or press Save. See profile.html for
+    // why they start disabled.
     if (form) {
       form.querySelectorAll('input, textarea, button[type="submit"]').forEach((el) => {
         el.disabled = false;
       });
     }
   }
+}
+ 
+ 
+// --- Sprint 8: friends page ---
+ 
+async function loadFriendsPage() {
+  const incomingBox = document.getElementById('incoming-requests');
+  const friendsBox = document.getElementById('friends-list');
+ 
+  try {
+    const requests = await getJson('/api/friends/requests');
+    incomingBox.innerHTML = requests.length
+      ? requests.map((r) => `
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span>@${escapeHtml(r.requesterUsername)}</span>
+          <div>
+            <button class="btn btn-sm btn-success me-1" data-accept="${r.id}">Accept</button>
+            <button class="btn btn-sm btn-outline-secondary" data-decline="${r.id}">Decline</button>
+          </div>
+        </div>`).join('')
+      : '<p class="text-muted mb-0">No pending requests.</p>';
+ 
+    incomingBox.querySelectorAll('[data-accept]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await postJson(`/api/friends/requests/${btn.dataset.accept}/accept`, {});
+        loadFriendsPage();
+      });
+    });
+    incomingBox.querySelectorAll('[data-decline]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await postJson(`/api/friends/requests/${btn.dataset.decline}/decline`, {});
+        loadFriendsPage();
+      });
+    });
+  } catch (err) {
+    incomingBox.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
+  }
+ 
+  try {
+    const friends = await getJson('/api/friends');
+    friendsBox.innerHTML = friends.length
+      ? friends.map((f) => `<div class="mb-1">@${escapeHtml(f.username)}</div>`).join('')
+      : '<p class="text-muted mb-0">No friends yet -- send a request above.</p>';
+  } catch (err) {
+    friendsBox.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
+  }
+}
+ 
+// --- Sprint 8: admin dashboard ---
+ 
+async function loadAdminPage() {
+  const denied = document.getElementById('admin-denied');
+  const content = document.getElementById('admin-content');
+ 
+  try {
+    const me = await getJson('/api/auth/me');
+    if (me.role !== 'admin') {
+      denied.classList.remove('d-none');
+      return;
+    }
+  } catch (err) {
+    denied.classList.remove('d-none');
+    return;
+  }
+  content.classList.remove('d-none');
+ 
+  async function refreshUsers() {
+    const users = await getJson('/api/admin/users');
+    document.getElementById('admin-users-body').innerHTML = users.map((u) => `
+      <tr>
+        <td>${u.id}</td>
+        <td>@${escapeHtml(u.username)}</td>
+        <td>${escapeHtml(u.role)}</td>
+        <td>${new Date(u.createdAt).toLocaleDateString()}</td>
+        <td>
+          <button class="btn btn-sm btn-outline-primary" data-toggle-role="${u.id}" data-current-role="${u.role}">
+            ${u.role === 'admin' ? 'Demote to user' : 'Promote to admin'}
+          </button>
+        </td>
+      </tr>`).join('');
+ 
+    document.querySelectorAll('[data-toggle-role]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const newRole = btn.dataset.currentRole === 'admin' ? 'user' : 'admin';
+        try {
+          await postJson(`/api/admin/users/${btn.dataset.toggleRole}/role`, { role: newRole }, 'PATCH');
+          await refreshUsers();
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+    });
+  }
+ 
+  async function refreshPosts() {
+    const posts = await getJson('/api/admin/posts');
+    document.getElementById('admin-posts-body').innerHTML = posts.map((p) => `
+      <tr>
+        <td>${p.id}</td>
+        <td>@${escapeHtml(p.authorUsername)}</td>
+        <td>${p.recipientCount}</td>
+        <td>${new Date(p.createdAt).toLocaleString()}</td>
+        <td><button class="btn btn-sm btn-outline-danger" data-delete-post="${p.id}">Delete</button></td>
+      </tr>`).join('');
+ 
+    document.querySelectorAll('[data-delete-post]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await postJson(`/api/admin/posts/${btn.dataset.deletePost}`, {}, 'DELETE');
+        await refreshPosts();
+      });
+    });
+  }
+ 
+  async function refreshAuditLog() {
+    const rows = await getJson('/api/admin/audit-log');
+    document.getElementById('admin-audit-body').innerHTML = rows.map((r) => `
+      <tr>
+        <td>${escapeHtml(r.event_type)}</td>
+        <td>${r.user_id ?? '-'}</td>
+        <td>${escapeHtml(r.detail || '')}</td>
+        <td>${new Date(r.created_at).toLocaleString()}</td>
+      </tr>`).join('');
+  }
+ 
+  await Promise.all([refreshUsers(), refreshPosts(), refreshAuditLog()]);
 }

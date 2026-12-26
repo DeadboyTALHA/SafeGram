@@ -13,9 +13,12 @@
 <body>
   <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
     <div class="container">
-      <a class="navbar-brand" href="/">SafeGram</a>
-      <div class="d-flex">
+      <a class="navbar-brand" href="/feed.html">SafeGram</a>
+      <div class="d-flex align-items-center">
+        <a class="btn btn-outline-light me-2" href="/feed.html">Feed</a>
         <a class="btn btn-outline-light me-2" href="/profile.html">My profile</a>
+        <a class="btn btn-outline-light me-2" href="/friends.html">Friends</a>
+        <a class="btn btn-outline-light me-2 d-none" href="/admin.html" id="admin-nav-link">Admin</a>
         <button class="btn btn-outline-light" id="logout-btn">Log out</button>
       </div>
     </div>
@@ -44,4 +47,3 @@
   <script>loadFeed();</script>
 </body>
 </html>
-
