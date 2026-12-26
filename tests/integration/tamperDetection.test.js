@@ -1,91 +1,90 @@
 // tests/integration/tamperDetection.test.js
 'use strict';
  
-const fs = require('fs');
 const path = require('path');
+const fs = require('fs');
  
 const TEST_DB_PATH = path.join(__dirname, 'tamper-test.db');
-process.env.DB_PATH = TEST_DB_PATH;
-process.env.SESSION_SECRET = 'test-secret-for-tamper-detection';
  
-describe('MAC verification-on-read — tamper detection (requirement #8)', () => {
-  let db, keyManagement, postCrypto, userId;
+describe('MAC verification-on-read -- tamper detection (requirement #8)', () => {
+  let db;
+  let postCrypto;
+  let keyManagement;
+  let userCrypto;
  
   beforeAll(() => {
     if (fs.existsSync(TEST_DB_PATH)) fs.unlinkSync(TEST_DB_PATH);
- 
+    process.env.DB_PATH = TEST_DB_PATH;
+    process.env.SESSION_SECRET = 'test-secret-for-tamper-detection';
     jest.resetModules();
-    db = require('../../config/db');
+ 
     const { initDb } = require('../../db/init');
     initDb();
  
-    keyManagement = require('../../lib/keyManagement');
+    db = require('../../config/db');
     postCrypto = require('../../lib/postCrypto');
+    keyManagement = require('../../lib/keyManagement');
+    userCrypto = require('../../lib/userCrypto');
  
     keyManagement.ensureMasterKeyPair();
-    const insertUser = db.prepare(`
-      INSERT INTO users (username_enc, password_hash, mac_tag)
-      VALUES ('dummy', 'dummy', 'dummy')
-    `);
-    const result = insertUser.run();
-    userId = result.lastInsertRowid;
-    keyManagement.generateUserKeyPair(userId);
-  }, 30000);
+    db.prepare(`INSERT INTO users (id, username_enc, password_hash, mac_tag) VALUES (1, ?, 'x', 'x')`)
+      .run(userCrypto.encryptField('tamper_test_user'));
+    keyManagement.generateUserKeyPair(1);
+  });
  
   afterAll(() => {
-    // Close the connection explicitly BEFORE deleting the file — this
-    // is what config/db.js's new closeForTests() is for (§3.1). Without
-    // this, better-sqlite3 can still hold the file open, and
-    // fs.unlinkSync throws EBUSY on some systems/timings.
-    if (db && typeof db.closeForTests === 'function') {
-      db.closeForTests();
-    }
+    db.closeForTests();
     if (fs.existsSync(TEST_DB_PATH)) fs.unlinkSync(TEST_DB_PATH);
   });
  
-  test('an untampered post reads back correctly', () => {
-    const contentEnc = postCrypto.encryptPostContent('original content', userId);
-    const macTag = postCrypto.sealRow({ contentEnc });
-    const result = db.prepare(`
-      INSERT INTO posts (user_id, content_enc, mac_tag) VALUES (?, ?, ?)
-    `).run(userId, contentEnc, macTag);
+  function sealEnvelope(postId, recipientId, content) {
+    const contentEnc = postCrypto.encryptPostContent(content, recipientId);
+    const macTag = postCrypto.sealRow({ contentEnc, postId, recipientUserId: recipientId });
+    db.prepare(`
+      INSERT INTO post_envelopes (post_id, recipient_user_id, content_enc, mac_tag) VALUES (?, ?, ?, ?)
+    `).run(postId, recipientId, contentEnc, macTag);
+  }
  
-    const row = db.prepare(`SELECT * FROM posts WHERE id = ?`).get(result.lastInsertRowid);
-    const isValid = postCrypto.verifyRowSeal({ contentEnc: row.content_enc }, row.mac_tag);
-    expect(isValid).toBe(true);
+  function readEnvelope(postId, recipientId) {
+    const envelope = db.prepare(`
+      SELECT * FROM post_envelopes WHERE post_id = ? AND recipient_user_id = ?
+    `).get(postId, recipientId);
+    const fields = { contentEnc: envelope.content_enc, postId, recipientUserId: recipientId };
+    if (!postCrypto.verifyRowSeal(fields, envelope.mac_tag)) {
+      throw new Error(`Post ${postId} failed integrity verification -- data may have been tampered with`);
+    }
+    return postCrypto.decryptPostContent(envelope.content_enc, recipientId);
+  }
+ 
+  test('an untampered post reads back correctly', () => {
+    const result = db.prepare(`INSERT INTO posts (user_id) VALUES (1)`).run();
+    const postId = result.lastInsertRowid;
+    sealEnvelope(postId, 1, 'original content');
+ 
+    expect(readEnvelope(postId, 1)).toBe('original content');
   });
  
   test('directly tampering with content_enc in the database is detected on the next read', () => {
-    const contentEnc = postCrypto.encryptPostContent('untampered post', userId);
-    const macTag = postCrypto.sealRow({ contentEnc });
-    const result = db.prepare(`
-      INSERT INTO posts (user_id, content_enc, mac_tag) VALUES (?, ?, ?)
-    `).run(userId, contentEnc, macTag);
+    const result = db.prepare(`INSERT INTO posts (user_id) VALUES (1)`).run();
     const postId = result.lastInsertRowid;
+    sealEnvelope(postId, 1, 'original content');
  
-    const row = db.prepare(`SELECT * FROM posts WHERE id = ?`).get(postId);
-    const tamperedContentEnc = row.content_enc.slice(0, -1) +
-      (row.content_enc.slice(-1) === 'A' ? 'B' : 'A');
-    db.prepare(`UPDATE posts SET content_enc = ? WHERE id = ?`).run(tamperedContentEnc, postId);
+    const envelope = db.prepare(`SELECT * FROM post_envelopes WHERE post_id = ? AND recipient_user_id = 1`).get(postId);
+    const corrupted = envelope.content_enc.slice(0, -4) + 'XXXX';
+    db.prepare(`UPDATE post_envelopes SET content_enc = ? WHERE post_id = ? AND recipient_user_id = 1`)
+      .run(corrupted, postId);
  
-    const tamperedRow = db.prepare(`SELECT * FROM posts WHERE id = ?`).get(postId);
-    const isValid = postCrypto.verifyRowSeal({ contentEnc: tamperedRow.content_enc }, tamperedRow.mac_tag);
-    expect(isValid).toBe(false);
+    expect(() => readEnvelope(postId, 1)).toThrow(/integrity verification/);
   });
  
   test('tampering with mac_tag alone (not the ciphertext) is also detected', () => {
-    const contentEnc = postCrypto.encryptPostContent('another untampered post', userId);
-    const macTag = postCrypto.sealRow({ contentEnc });
-    const result = db.prepare(`
-      INSERT INTO posts (user_id, content_enc, mac_tag) VALUES (?, ?, ?)
-    `).run(userId, contentEnc, macTag);
+    const result = db.prepare(`INSERT INTO posts (user_id) VALUES (1)`).run();
     const postId = result.lastInsertRowid;
+    sealEnvelope(postId, 1, 'original content');
  
-    const forgedMacTag = '0'.repeat(64);
-    db.prepare(`UPDATE posts SET mac_tag = ? WHERE id = ?`).run(forgedMacTag, postId);
+    db.prepare(`UPDATE post_envelopes SET mac_tag = 'deadbeef' WHERE post_id = ? AND recipient_user_id = 1`)
+      .run(postId);
  
-    const tamperedRow = db.prepare(`SELECT * FROM posts WHERE id = ?`).get(postId);
-    const isValid = postCrypto.verifyRowSeal({ contentEnc: tamperedRow.content_enc }, tamperedRow.mac_tag);
-    expect(isValid).toBe(false);
+    expect(() => readEnvelope(postId, 1)).toThrow(/integrity verification/);
   });
 });
