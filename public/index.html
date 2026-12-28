@@ -1,3 +1,4 @@
+<!-- public/index.html -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8,44 +9,87 @@
     href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
     rel="stylesheet"
   />
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css"
+    rel="stylesheet"
+  />
   <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body>
   <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
     <div class="container">
-      <a class="navbar-brand" href="/">SafeGram</a>
+      <a class="navbar-brand fw-bold" href="/"><i class="bi bi-shield-lock-fill me-1"></i>SafeGram</a>
       <div class="d-flex">
         <a class="btn btn-outline-light me-2" href="/login.html">Log in</a>
-        <a class="btn btn-primary" href="/register.html">Register</a>
+        <a class="btn btn-light text-dark fw-semibold" href="/register.html">Create account</a>
       </div>
     </div>
   </nav>
-
-  <main class="container mt-5">
-    <div class="p-5 mb-4 bg-light rounded-3">
-      <h1 class="display-5 fw-bold">Encrypted by design.</h1>
-      <p class="col-md-8 fs-5">
-        Every piece of your data — profile, posts, keys — is encrypted
-        with hand-implemented RSA and ECC before it ever touches the
-        database. No symmetric ciphers, no plaintext at rest.
+ 
+  <header class="sg-hero text-center text-white">
+    <div class="container py-5">
+      <h1 class="display-4 fw-bold mb-3">Post freely. Read only your friends.</h1>
+      <p class="fs-5 col-lg-8 mx-auto mb-4">
+        SafeGram looks like a social feed because it is one — except every post is sealed
+        to its author and their current friends alone, with hand-implemented RSA and ECC
+        doing the actual locking. No symmetric ciphers, no shortcuts, nothing a stranger
+        can read.
       </p>
+      <a href="/register.html" class="btn btn-lg btn-light text-dark fw-semibold px-4">Get started</a>
     </div>
-    <div class="row">
+  </header>
+ 
+  <main class="container my-5">
+    <div class="row g-4">
       <div class="col-md-4">
-        <h3>Login &amp; Registration</h3>
-        <p>Two-step verified access, coming in Sprint 2.</p>
+        <div class="card h-100 p-4 border-0 shadow-sm">
+          <i class="bi bi-people-fill fs-1 text-primary mb-3"></i>
+          <h5>Friends-only feed</h5>
+          <p class="text-muted mb-0">A post is sealed separately for its author and each current friend. Everyone else sees that it exists and nothing else — there is no key for them to decrypt it with.</p>
+        </div>
       </div>
       <div class="col-md-4">
-        <h3>Encrypted Posts</h3>
-        <p>Create and view posts, sealed with ECIES-style encryption, coming in Sprint 3.</p>
+        <div class="card h-100 p-4 border-0 shadow-sm">
+          <i class="bi bi-key-fill fs-1 text-primary mb-3"></i>
+          <h5>Two-factor login</h5>
+          <p class="text-muted mb-0">Every account needs a password and a time-based one-time code — by authenticator app or email — before a session is ever created.</p>
+        </div>
       </div>
       <div class="col-md-4">
-        <h3>Key Management</h3>
-        <p>Automatic key generation and rotation, coming in Sprint 2.</p>
+        <div class="card h-100 p-4 border-0 shadow-sm">
+          <i class="bi bi-arrow-repeat fs-1 text-primary mb-3"></i>
+          <h5>Rotatable, distributable keys</h5>
+          <p class="text-muted mb-0">Every account's key pair can be generated, looked up by anyone who needs it, and rotated on demand — a retired key is deactivated, never deleted.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100 p-4 border-0 shadow-sm">
+          <i class="bi bi-fingerprint fs-1 text-primary mb-3"></i>
+          <h5>Tamper-evident storage</h5>
+          <p class="text-muted mb-0">Every sensitive row carries its own HMAC tag. Change a single byte in the database and the next read fails loudly instead of serving corrupted data.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100 p-4 border-0 shadow-sm">
+          <i class="bi bi-person-badge-fill fs-1 text-primary mb-3"></i>
+          <h5>Role-based access</h5>
+          <p class="text-muted mb-0">Administrators get a real dashboard — user roles, post moderation, an audit trail — without ever gaining the ability to read a private post they are not a friend on.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100 p-4 border-0 shadow-sm">
+          <i class="bi bi-cpu-fill fs-1 text-primary mb-3"></i>
+          <h5>Asymmetric, from scratch</h5>
+          <p class="text-muted mb-0">RSA-2048 and ECC P-256, both implemented from the ground up — no symmetric ciphers and no library cryptography anywhere in the system.</p>
+        </div>
       </div>
     </div>
   </main>
-
+ 
+  <footer class="text-center text-muted py-4 border-top">
+    <small>SafeGram — a cryptography coursework project.</small>
+  </footer>
+ 
   <script src="/js/app.js"></script>
 </body>
 </html>

@@ -34,7 +34,7 @@ function showError(form, message) {
   }
   errorBox.textContent = message;
 }
-
+ 
 function showSuccess(form, message) {
   const errorBox = form.querySelector('.alert-danger');
   if (errorBox) errorBox.remove();
@@ -69,6 +69,8 @@ function showTotpPrompt(pendingLoginToken) {
                placeholder="123456" />
       </div>
       <button class="btn btn-primary w-100" type="submit">Verify</button>
+      <button class="btn btn-link w-100" type="button" id="email-code-btn">Email me a code instead</button>
+      <p class="text-muted small text-center mb-0" id="email-code-status"></p>
     </form>
   `;
  
@@ -80,6 +82,20 @@ function showTotpPrompt(pendingLoginToken) {
       window.location.href = '/feed.html';
     } catch (err) {
       showError(document.getElementById('totp-form'), err.message);
+    }
+  });
+ 
+  // The same 6-digit field above accepts either kind of code -- an
+  // authenticator/CLI-generated TOTP code, or whatever this request
+  // sends by email -- so no second input or extra screen is needed.
+  document.getElementById('email-code-btn').addEventListener('click', async () => {
+    const status = document.getElementById('email-code-status');
+    status.textContent = 'Sending...';
+    try {
+      const result = await postJson('/api/auth/login/send-email-code', { pendingLoginToken });
+      status.textContent = result.message;
+    } catch (err) {
+      status.textContent = err.message;
     }
   });
 }
@@ -197,7 +213,7 @@ document.addEventListener('DOMContentLoaded', () => {
       window.location.href = '/login.html';
     });
   }
-
+ 
   const adminNavLink = document.getElementById('admin-nav-link');
   if (adminNavLink) {
     getJson('/api/auth/me')
@@ -238,7 +254,7 @@ async function loadProfile() {
     }
   }
 }
-
+ 
 async function loadFriendsPage() {
   const incomingBox = document.getElementById('incoming-requests');
   const friendsBox = document.getElementById('friends-list');
@@ -274,14 +290,33 @@ async function loadFriendsPage() {
  
   try {
     const friends = await getJson('/api/friends');
-    friendsBox.innerHTML = friends.length
-      ? friends.map((f) => `<div class="mb-1">@${escapeHtml(f.username)}</div>`).join('')
-      : '<p class="text-muted mb-0">No friends yet -- send a request above.</p>';
+    if (!friends.length) {
+      friendsBox.innerHTML = '<p class="text-muted mb-0">No friends yet — send a request above.</p>';
+    } else {
+      friendsBox.innerHTML = friends.map((f) =>
+        `<div class="d-flex justify-content-between mb-1">
+          <span>@${escapeHtml(f.username)}</span>
+          <code class="text-muted small" data-key-fingerprint="${escapeHtml(f.username)}">loading key...</code>
+        </div>`
+      ).join('');
+      // One lookup per friend against the key-distribution endpoint
+      // (GET /api/keys/:username/public) -- the same route anyone can
+      // call to fetch anyone else's current public key.
+      friends.forEach(async (f) => {
+        const cell = friendsBox.querySelector(`[data-key-fingerprint="${CSS.escape(f.username)}"]`);
+        try {
+          const key = await getJson(`/api/keys/${encodeURIComponent(f.username)}/public`);
+          cell.textContent = `${key.algorithm} v${key.version} · ${key.fingerprint}`;
+        } catch (err) {
+          cell.textContent = 'no active key';
+        }
+      });
+    }
   } catch (err) {
     friendsBox.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
   }
 }
-
+ 
 async function loadAdminPage() {
   const denied = document.getElementById('admin-denied');
   const content = document.getElementById('admin-content');
@@ -357,4 +392,40 @@ async function loadAdminPage() {
   }
  
   await Promise.all([refreshUsers(), refreshPosts(), refreshAuditLog()]);
+}
+ 
+ 
+// --- key display (profile page) and friend key lookups ---
+ 
+async function loadMyPublicKey() {
+  const box = document.getElementById('my-public-key');
+  const rotateBtn = document.getElementById('rotate-key-btn');
+  if (!box) return;
+ 
+  async function refresh() {
+    try {
+      const key = await getJson('/api/keys/mine');
+      box.innerHTML = `
+        <div><strong>${escapeHtml(key.algorithm)}</strong> · version ${key.version} · fingerprint <code>${escapeHtml(key.fingerprint)}</code></div>
+        <code class="small text-muted" style="word-break: break-all;">${escapeHtml(key.publicKey)}</code>`;
+    } catch (err) {
+      box.innerHTML = `<div class="alert alert-danger mb-0">${escapeHtml(err.message)}</div>`;
+    }
+  }
+ 
+  await refresh();
+ 
+  if (rotateBtn) {
+    rotateBtn.addEventListener('click', async () => {
+      rotateBtn.disabled = true;
+      try {
+        await postJson('/api/keys/rotate', {});
+        await refresh();
+      } catch (err) {
+        box.innerHTML = `<div class="alert alert-danger mb-0">${escapeHtml(err.message)}</div>`;
+      } finally {
+        rotateBtn.disabled = false;
+      }
+    });
+  }
 }

@@ -1,8 +1,17 @@
 body {
   font-family: 'Segoe UI', system-ui, sans-serif;
 }
-
+ 
 .navbar-brand {
   font-weight: 600;
   letter-spacing: 0.02em;
+}
+ 
+/* Home page hero (public/index.html) */
+.sg-hero {
+  background: linear-gradient(135deg, #0f2d52 0%, #1b4b8f 55%, #2e6fcf 100%);
+}
+ 
+.sg-hero .btn-light:hover {
+  background-color: #e9ecef;
 }
