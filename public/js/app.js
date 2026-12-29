@@ -210,7 +210,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (logoutBtn) {
     logoutBtn.addEventListener('click', async () => {
       await postJson('/api/auth/logout', {});
-      window.location.href = '/login.html';
+      window.location.href = '/';
     });
   }
  
@@ -299,9 +299,7 @@ async function loadFriendsPage() {
           <code class="text-muted small" data-key-fingerprint="${escapeHtml(f.username)}">loading key...</code>
         </div>`
       ).join('');
-      // One lookup per friend against the key-distribution endpoint
-      // (GET /api/keys/:username/public) -- the same route anyone can
-      // call to fetch anyone else's current public key.
+
       friends.forEach(async (f) => {
         const cell = friendsBox.querySelector(`[data-key-fingerprint="${CSS.escape(f.username)}"]`);
         try {
@@ -393,9 +391,6 @@ async function loadAdminPage() {
  
   await Promise.all([refreshUsers(), refreshPosts(), refreshAuditLog()]);
 }
- 
- 
-// --- key display (profile page) and friend key lookups ---
  
 async function loadMyPublicKey() {
   const box = document.getElementById('my-public-key');

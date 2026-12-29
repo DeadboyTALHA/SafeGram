@@ -6,12 +6,37 @@ body {
   font-weight: 600;
   letter-spacing: 0.02em;
 }
- 
-/* Home page hero (public/index.html) */
+
 .sg-hero {
   background: linear-gradient(135deg, #0f2d52 0%, #1b4b8f 55%, #2e6fcf 100%);
 }
  
 .sg-hero .btn-light:hover {
   background-color: #e9ecef;
+}
+
+[data-bs-theme="dark"] {
+  --bs-body-bg: #0b1626;
+  --bs-body-color: #e2e8f0;
+  --bs-border-color: #27314a;
+  --bs-card-bg: #121e34;
+  --bs-card-border-color: #27314a;
+  --bs-tertiary-bg: #15213a;
+  --bs-secondary-color: #94a3b8;
+  --bs-link-color: #6ea8fe;
+  --bs-link-hover-color: #9ec5fe;
+}
+ 
+[data-bs-theme="dark"] .bg-light {
+  background-color: var(--bs-body-bg) !important;
+}
+ 
+[data-bs-theme="dark"] .navbar.bg-dark {
+  background-color: #0e1a2e !important;
+}
+ 
+[data-bs-theme="dark"] .table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--bs-body-color);
+  --bs-table-border-color: var(--bs-border-color);
 }
