@@ -299,7 +299,9 @@ async function loadFriendsPage() {
           <code class="text-muted small" data-key-fingerprint="${escapeHtml(f.username)}">loading key...</code>
         </div>`
       ).join('');
-
+      // One lookup per friend against the key-distribution endpoint
+      // (GET /api/keys/:username/public) -- the same route anyone can
+      // call to fetch anyone else's current public key.
       friends.forEach(async (f) => {
         const cell = friendsBox.querySelector(`[data-key-fingerprint="${CSS.escape(f.username)}"]`);
         try {
@@ -388,8 +390,36 @@ async function loadAdminPage() {
         <td>${new Date(r.created_at).toLocaleString()}</td>
       </tr>`).join('');
   }
+
+  async function refreshDatabase() {
+    const { tables } = await getJson('/api/admin/database');
  
-  await Promise.all([refreshUsers(), refreshPosts(), refreshAuditLog()]);
+    const KIND_BADGES = {
+      encrypted: '<span class="badge bg-danger">Encrypted</span>',
+      hashed: '<span class="badge bg-warning text-dark">Hashed</span>',
+      'public-key': '<span class="badge bg-info text-dark">Public key</span>',
+      plain: '<span class="badge bg-secondary">Plain</span>',
+    };
+ 
+    document.getElementById('admin-database-body').innerHTML = tables.map((table) => `
+      <div class="mb-4">
+        <h6>${escapeHtml(table.name)} <span class="text-muted small">(${table.shown} of ${table.totalCount} rows shown, newest first)</span></h6>
+        <div style="overflow-x: auto;">
+          <table class="table table-sm table-bordered">
+            <thead><tr>${table.columns.map((c) => `<th>${escapeHtml(c.name)}<br>${KIND_BADGES[c.kind] || KIND_BADGES.plain}</th>`).join('')}</tr></thead>
+            <tbody>
+              ${table.rows.map((row) => `<tr>${table.columns.map((c) => {
+                const cell = row[c.name];
+                const title = cell.truncated ? ` title="${cell.fullLength} characters total"` : '';
+                return `<td class="font-monospace small"${title}>${escapeHtml(cell.preview)}</td>`;
+              }).join('')}</tr>`).join('') || '<tr><td class="text-muted">(empty)</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>`).join('');
+  }
+ 
+  await Promise.all([refreshUsers(), refreshPosts(), refreshAuditLog(), refreshDatabase()]);
 }
  
 async function loadMyPublicKey() {

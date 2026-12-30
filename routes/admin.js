@@ -22,7 +22,7 @@ router.post('/users/:id/deactivate', requireSession, requireRole('admin'), (req,
     .run(req.session.userId, `deactivated user ${targetId}`);
   res.json({ message: `All sessions for user ${targetId} invalidated` });
 });
-
+ 
 router.get('/users', requireSession, requireRole('admin'), (req, res) => {
   const rows = db.prepare(`SELECT id, username_enc, role, created_at FROM users ORDER BY id`).all();
   res.json(rows.map((r) => ({
@@ -32,7 +32,7 @@ router.get('/users', requireSession, requireRole('admin'), (req, res) => {
     createdAt: r.created_at,
   })));
 });
-
+ 
 router.patch('/users/:id/role', requireSession, requireRole('admin'), (req, res) => {
   const targetId = Number(req.params.id);
   const { role } = req.body;
@@ -56,7 +56,7 @@ router.patch('/users/:id/role', requireSession, requireRole('admin'), (req, res)
  
   res.json({ message: `User ${targetId} is now '${role}'` });
 });
-
+ 
 router.get('/posts', requireSession, requireRole('admin'), (req, res) => {
   const rows = db.prepare(`
     SELECT p.id, p.user_id, p.created_at, u.username_enc,
@@ -71,7 +71,7 @@ router.get('/posts', requireSession, requireRole('admin'), (req, res) => {
     recipientCount: r.recipient_count,
   })));
 });
-
+ 
 router.delete('/posts/:id', requireSession, requireRole('admin'), (req, res) => {
   const row = db.prepare(`SELECT id FROM posts WHERE id = ?`).get(req.params.id);
   if (!row) return res.status(404).json({ error: 'Post not found' });
@@ -81,6 +81,46 @@ router.delete('/posts/:id', requireSession, requireRole('admin'), (req, res) => 
     .run(req.session.userId, `deleted post ${row.id}`);
  
   res.json({ message: `Post ${row.id} deleted` });
+});
+
+const CELL_PREVIEW_LENGTH = 80;
+ 
+function classifyColumn(columnName) {
+  if (columnName.endsWith('_enc')) return 'encrypted';
+  if (columnName === 'public_key') return 'public-key';
+  if (columnName === 'mac_tag' || columnName === 'password_hash' || columnName.endsWith('_hash')) return 'hashed';
+  return 'plain';
+}
+ 
+router.get('/database', requireSession, requireRole('admin'), (req, res) => {
+  const tableRows = db.prepare(`
+    SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name
+  `).all();
+ 
+  const tables = tableRows.map(({ name }) => {
+    const columnInfo = db.prepare(`PRAGMA table_info(${name})`).all();
+    const columns = columnInfo.map((c) => ({ name: c.name, kind: classifyColumn(c.name) }));
+ 
+    const rows = db.prepare(`SELECT * FROM ${name} ORDER BY rowid DESC LIMIT 50`).all();
+    const previewRows = rows.map((row) => {
+      const previewed = {};
+      for (const col of columns) {
+        const raw = row[col.name];
+        const text = raw === null || raw === undefined ? '' : String(raw);
+        previewed[col.name] = {
+          preview: text.length > CELL_PREVIEW_LENGTH ? text.slice(0, CELL_PREVIEW_LENGTH) + '…' : text,
+          fullLength: text.length,
+          truncated: text.length > CELL_PREVIEW_LENGTH,
+        };
+      }
+      return previewed;
+    });
+ 
+    const totalCount = db.prepare(`SELECT COUNT(*) AS n FROM ${name}`).get().n;
+    return { name, columns, rows: previewRows, shown: previewRows.length, totalCount };
+  });
+ 
+  res.json({ tables });
 });
  
 module.exports = router;

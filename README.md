@@ -2,7 +2,7 @@
 
 **A social feed where only your friends can actually read what you post.**
 
-SafeGram looks like a Twitter-style timeline because it is one — register, follow, post, scroll a feed — except every post is individually sealed to its author and their current friends. Everyone else sees that it exists and nothing else: not a hidden permission flag, an actual absence of key material. Every cryptographic operation behind that — encryption, hashing, MACs, key exchange — is implemented from scratch, using **only asymmetric primitives**. No AES, no symmetric ciphers, no library crypto, anywhere.
+SafeGram looks like a Twitter-style timeline because it is one - register, follow, post, scroll a feed - except every post is individually sealed to its author and their current friends. Everyone else sees that it exists and nothing else: not a hidden permission flag, an actual absence of key material. Every cryptographic operation behind that - encryption, hashing, MACs, key exchange — is implemented from scratch, using **only asymmetric primitives**. No AES, no symmetric ciphers, no library crypto, anywhere.
 
 
 ![Node.js](https://img.shields.io/badge/Node.js-18%2B-339933?logo=node.js&logoColor=white)
