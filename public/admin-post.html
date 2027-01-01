@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <title>SafeGram | Reported Post</title>
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container">
+      <a class="navbar-brand" href="/">SafeGram</a>
+      <div class="d-flex align-items-center">
+        <a class="btn btn-outline-light me-2" href="/feed.html">Feed</a>
+        <a class="btn btn-outline-light me-2" href="/profile.html">My profile</a>
+        <a class="btn btn-outline-light me-2" href="/friends.html">Friends<span id="pending-badge" class="badge bg-danger ms-1 d-none">0</span></a>
+        <a class="btn btn-outline-light me-2 d-none" href="/admin.html" id="admin-nav-link">Admin</a>
+        <button class="btn btn-outline-light" id="logout-btn">Log out</button>
+      </div>
+    </div>
+  </nav>
+ 
+  <main class="container mt-4" style="max-width: 640px;">
+    <a href="/admin.html" class="btn btn-sm btn-outline-secondary mb-3">&larr; Back to admin dashboard</a>
+ 
+    <div id="admin-post-denied" class="alert alert-danger d-none"></div>
+ 
+    <div id="admin-post-content" class="d-none">
+      <div class="card p-3 mb-3">
+        <small class="text-muted" id="admin-post-byline"></small>
+        <p class="mb-2" id="admin-post-body"></p>
+        <button class="btn btn-sm btn-outline-danger" id="admin-post-delete-btn" style="width: fit-content;">
+          Delete this post
+        </button>
+      </div>
+ 
+      <div class="card p-3">
+        <h5>Reports against this post</h5>
+        <table class="table table-sm align-middle">
+          <thead><tr><th>Reporter</th><th>Reason</th><th>Status</th><th>Reported</th><th></th></tr></thead>
+          <tbody id="admin-post-reports-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+ 
+  <script src="/js/app.js"></script>
+  <script>loadAdminPostView();</script>
+</body>
+</html>

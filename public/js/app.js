@@ -1,6 +1,10 @@
 'use strict';
  
 const REACTION_EMOJI = { like: '👍', love: '❤️', haha: '😂', wow: '😮', sad: '😢', angry: '😠' };
+
+function toLocalTime(sqliteTimestamp) {
+  return new Date(sqliteTimestamp.replace(' ', 'T') + 'Z');
+}
  
 async function postJson(url, body, method = 'POST') {
   const response = await fetch(url, {
@@ -69,6 +73,11 @@ function showTotpPrompt(pendingLoginToken) {
         <input class="form-control" id="totp-code" name="totpCode" type="text"
                inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required
                placeholder="123456" />
+        <div class="form-text">
+          A code you generated a few seconds ago is still accepted -- codes remain
+          valid for a little while after they change, to allow for typing time and
+          clock drift, so don't worry if the counter was almost at zero.
+        </div>
       </div>
       <button class="btn btn-primary w-100" type="submit">Verify</button>
       <button class="btn btn-link w-100" type="button" id="email-code-btn">Email me a code instead</button>
@@ -132,13 +141,30 @@ async function loadReactionsFor(postId, bar) {
     bar.innerHTML = '';
   }
 }
+
+let reportingPostId = null;
+let reportModalInstance = null;
+ 
+function openReportModal(postId) {
+  reportingPostId = postId;
+  const reasonInput = document.getElementById('report-reason');
+  const errorBox = document.getElementById('report-reason-error');
+  reasonInput.value = '';
+  errorBox.classList.add('d-none');
+ 
+  const modalEl = document.getElementById('report-modal');
+  if (!reportModalInstance) {
+    reportModalInstance = new bootstrap.Modal(modalEl);
+  }
+  reportModalInstance.show();
+}
  
 async function loadFeed() {
   const feedList = document.getElementById('feed-list');
   try {
     const posts = await getJson('/api/posts');
     feedList.innerHTML = posts.map((post) => {
-      const byline = `@${escapeHtml(post.authorUsername)} · ${new Date(post.createdAt).toLocaleString()}`;
+      const byline = `@${escapeHtml(post.authorUsername)} · ${toLocalTime(post.createdAt).toLocaleString()}`;
       if (post.error) {
         return `<div class="card p-3 mb-2 border-danger">
           <small class="text-muted">${byline}</small>
@@ -153,12 +179,17 @@ async function loadFeed() {
           <p class="mb-0 small">Encrypted — become friends with @${escapeHtml(post.authorUsername)} to read this post.</p>
         </div>`;
       }
+
+      const actionButton = post.isOwner
+        ? `<button class="btn btn-sm btn-outline-danger" data-delete="${post.id}" type="button">Delete</button>`
+        : `<button class="btn btn-sm btn-outline-secondary" data-report="${post.id}" type="button">Report</button>`;
+ 
       return `<div class="card p-3 mb-2">
         <small class="text-muted">${byline}</small>
         <p class="mb-1">${escapeHtml(post.content)}</p>
         <div class="d-flex justify-content-between align-items-center mb-2">
           <small class="text-muted">Post #${post.id}</small>
-          <button class="btn btn-sm btn-outline-secondary" data-report="${post.id}" type="button">Report</button>
+          ${actionButton}
         </div>
         <div class="d-flex gap-1 flex-wrap" data-reaction-bar="${post.id}">
           <span class="text-muted small">Loading reactions…</span>
@@ -169,13 +200,17 @@ async function loadFeed() {
     feedList.querySelectorAll('[data-reaction-bar]').forEach((bar) => {
       loadReactionsFor(bar.dataset.reactionBar, bar);
     });
- 
+
     feedList.querySelectorAll('[data-report]').forEach((btn) => {
+      btn.addEventListener('click', () => openReportModal(btn.dataset.report));
+    });
+
+    feedList.querySelectorAll('[data-delete]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const reason = window.prompt('Why are you reporting this post? (optional)') || '';
+        if (!window.confirm('Delete this post? This cannot be undone.')) return;
         try {
-          await postJson(`/api/posts/${btn.dataset.report}/report`, { reason });
-          alert('Post reported. An admin will review it.');
+          await postJson(`/api/posts/${btn.dataset.delete}`, {}, 'DELETE');
+          await loadFeed();
         } catch (err) {
           alert(err.message);
         }
@@ -299,7 +334,6 @@ document.addEventListener('DOMContentLoaded', () => {
       .catch(() => {});
   }
  
-  // NEW: live user search on the Friends page.
   const friendSearchInput = document.getElementById('friend-search');
   if (friendSearchInput) {
     let debounceTimer;
@@ -343,6 +377,31 @@ document.addEventListener('DOMContentLoaded', () => {
       }, 300);
     });
   }
+
+  const reportSubmitBtn = document.getElementById('report-submit-btn');
+  if (reportSubmitBtn) {
+    reportSubmitBtn.addEventListener('click', async () => {
+      const reasonInput = document.getElementById('report-reason');
+      const errorBox = document.getElementById('report-reason-error');
+      const reason = reasonInput.value.trim();
+ 
+      if (!reason) {
+        errorBox.textContent = "Please explain why you're reporting this post.";
+        errorBox.classList.remove('d-none');
+        return;
+      }
+      errorBox.classList.add('d-none');
+ 
+      try {
+        await postJson(`/api/posts/${reportingPostId}/report`, { reason });
+        reportModalInstance.hide();
+        alert('Post reported. An admin will review it.');
+      } catch (err) {
+        errorBox.textContent = err.message;
+        errorBox.classList.remove('d-none');
+      }
+    });
+  }
 });
  
 async function loadProfile() {
@@ -360,6 +419,39 @@ async function loadProfile() {
         el.disabled = false;
       });
     }
+  }
+}
+
+async function loadMyPosts() {
+  const box = document.getElementById('my-posts-list');
+  if (!box) return;
+ 
+  try {
+    const posts = await getJson('/api/posts/mine');
+    box.innerHTML = posts.length
+      ? posts.map((post) => {
+          const edited = post.updatedAt && post.updatedAt !== post.createdAt ? ' (edited)' : '';
+          return `<div class="card p-3 mb-2">
+            <small class="text-muted">${toLocalTime(post.createdAt).toLocaleString()}${edited}</small>
+            <p class="mb-1">${escapeHtml(post.content)}</p>
+            <button class="btn btn-sm btn-outline-danger" data-delete-own-post="${post.id}" type="button">Delete</button>
+          </div>`;
+        }).join('')
+      : '<p class="text-muted mb-0">You haven\u2019t posted anything yet.</p>';
+ 
+    box.querySelectorAll('[data-delete-own-post]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!window.confirm('Delete this post? This cannot be undone.')) return;
+        try {
+          await postJson(`/api/posts/${btn.dataset.deleteOwnPost}`, {}, 'DELETE');
+          await loadMyPosts();
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+    });
+  } catch (err) {
+    box.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
   }
 }
  
@@ -420,7 +512,7 @@ async function loadFriendsPage() {
           cell.textContent = 'no active key';
         }
       });
-
+ 
       friendsBox.querySelectorAll('[data-unfriend]').forEach((btn) => {
         btn.addEventListener('click', async () => {
           if (!window.confirm('Unfriend this user? Neither of you will be able to see the other\u2019s posts any more.')) {
@@ -463,7 +555,7 @@ async function loadAdminPage() {
         <td>${u.id}</td>
         <td>@${escapeHtml(u.username)}</td>
         <td>${escapeHtml(u.role)}</td>
-        <td>${new Date(u.createdAt).toLocaleDateString()}</td>
+        <td>${toLocalTime(u.createdAt).toLocaleDateString()}</td>
         <td>
           <button class="btn btn-sm btn-outline-primary" data-toggle-role="${u.id}" data-current-role="${u.role}">
             ${u.role === 'admin' ? 'Demote to user' : 'Promote to admin'}
@@ -483,7 +575,7 @@ async function loadAdminPage() {
       });
     });
   }
- 
+
   async function refreshPosts() {
     const posts = await getJson('/api/admin/posts');
     document.getElementById('admin-posts-body').innerHTML = posts.map((p) => `
@@ -491,16 +583,8 @@ async function loadAdminPage() {
         <td>${p.id}</td>
         <td>@${escapeHtml(p.authorUsername)}</td>
         <td>${p.recipientCount}</td>
-        <td>${new Date(p.createdAt).toLocaleString()}</td>
-        <td><button class="btn btn-sm btn-outline-danger" data-delete-post="${p.id}">Delete</button></td>
+        <td>${toLocalTime(p.createdAt).toLocaleString()}</td>
       </tr>`).join('');
- 
-    document.querySelectorAll('[data-delete-post]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        await postJson(`/api/admin/posts/${btn.dataset.deletePost}`, {}, 'DELETE');
-        await refreshPosts();
-      });
-    });
   }
  
   async function refreshAuditLog() {
@@ -510,7 +594,7 @@ async function loadAdminPage() {
         <td>${escapeHtml(r.event_type)}</td>
         <td>${r.user_id ?? '-'}</td>
         <td>${escapeHtml(r.detail || '')}</td>
-        <td>${new Date(r.created_at).toLocaleString()}</td>
+        <td>${toLocalTime(r.created_at).toLocaleString()}</td>
       </tr>`).join('');
   }
 
@@ -525,8 +609,9 @@ async function loadAdminPage() {
           <td>@${escapeHtml(r.reporterUsername)}</td>
           <td>${escapeHtml(r.reason || '(no reason given)')}</td>
           <td>${escapeHtml(r.status)}</td>
-          <td>${new Date(r.createdAt).toLocaleString()}</td>
-          <td>
+          <td>${toLocalTime(r.createdAt).toLocaleString()}</td>
+          <td class="d-flex gap-1">
+            <a class="btn btn-sm btn-outline-info" href="/admin-post.html?id=${r.postId}" target="_blank">View Post</a>
             ${r.status === 'open'
               ? `<button class="btn btn-sm btn-outline-success" data-resolve-report="${r.id}">Mark reviewed</button>`
               : ''}
@@ -571,6 +656,78 @@ async function loadAdminPage() {
   }
  
   await Promise.all([refreshUsers(), refreshPosts(), refreshAuditLog(), refreshReports(), refreshDatabase()]);
+}
+
+async function loadAdminPostView() {
+  const denied = document.getElementById('admin-post-denied');
+  const content = document.getElementById('admin-post-content');
+  const params = new URLSearchParams(window.location.search);
+  const postId = params.get('id');
+ 
+  try {
+    const me = await getJson('/api/auth/me');
+    if (me.role !== 'admin') {
+      denied.classList.remove('d-none');
+      return;
+    }
+  } catch (err) {
+    denied.classList.remove('d-none');
+    return;
+  }
+ 
+  if (!postId) {
+    denied.textContent = 'No post ID was given.';
+    denied.classList.remove('d-none');
+    return;
+  }
+ 
+  try {
+    const post = await getJson(`/api/admin/posts/${postId}/view`);
+    content.classList.remove('d-none');
+    document.getElementById('admin-post-byline').textContent =
+      `@${post.authorUsername} · ${toLocalTime(post.createdAt).toLocaleString()}`;
+    document.getElementById('admin-post-body').textContent = post.content;
+  } catch (err) {
+    denied.textContent = err.message;
+    denied.classList.remove('d-none');
+    return;
+  }
+ 
+  document.getElementById('admin-post-delete-btn').addEventListener('click', async () => {
+    if (!window.confirm('Delete this post? This cannot be undone.')) return;
+    try {
+      await postJson(`/api/admin/posts/${postId}`, {}, 'DELETE');
+      alert('Post deleted.');
+      window.location.href = '/admin.html';
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+ 
+  try {
+    const allReports = await getJson('/api/admin/reports');
+    const reports = allReports.filter((r) => String(r.postId) === String(postId));
+    document.getElementById('admin-post-reports-body').innerHTML = reports.map((r) => `
+      <tr class="${r.status === 'open' ? 'table-warning' : ''}">
+        <td>@${escapeHtml(r.reporterUsername)}</td>
+        <td>${escapeHtml(r.reason || '(no reason given)')}</td>
+        <td>${escapeHtml(r.status)}</td>
+        <td>${toLocalTime(r.createdAt).toLocaleString()}</td>
+        <td>${r.status === 'open'
+          ? `<button class="btn btn-sm btn-outline-success" data-resolve-report="${r.id}">Mark reviewed</button>`
+          : ''}</td>
+      </tr>`).join('');
+ 
+    document.querySelectorAll('[data-resolve-report]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await postJson(`/api/admin/reports/${btn.dataset.resolveReport}/resolve`, {});
+        loadAdminPostView();
+      });
+    });
+  } catch (err) {
+    // The reports list is secondary to the post content itself --
+    // fail quietly here rather than hiding the post the admin came to see.
+  }
 }
  
 async function loadMyPublicKey() {

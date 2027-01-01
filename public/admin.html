@@ -38,19 +38,19 @@
           <tbody id="admin-users-body"></tbody>
         </table>
       </div>
- 
+
       <div class="card p-3 mb-4">
         <h5>Posts</h5>
-        <p class="text-muted small mb-2">Content is never shown here, even to an admin -- only an author's friends can decrypt a post. This table is metadata only, enough to moderate without reading anyone's private content.</p>
+        <p class="text-muted small mb-2">Content is never shown here, even to an admin -- only an author's friends can decrypt a post. This table is metadata only, enough to moderate without reading anyone's private content. To read or delete a specific post, it must first be reported -- use "View Post" on the Reported posts card below.</p>
         <table class="table table-sm align-middle">
-          <thead><tr><th>ID</th><th>Author</th><th>Visible to</th><th>Posted</th><th></th></tr></thead>
+          <thead><tr><th>ID</th><th>Author</th><th>Visible to</th><th>Posted</th></tr></thead>
           <tbody id="admin-posts-body"></tbody>
         </table>
       </div>
  
       <div class="card p-3 mb-4">
         <h5>Reported posts</h5>
-        <p class="text-muted small mb-2">Sent here whenever a user taps "Report" on a post. Open reports are highlighted until an admin marks them reviewed.</p>
+        <p class="text-muted small mb-2">Sent here whenever a user taps "Report" on a post. Open reports are highlighted until an admin marks them reviewed. "View Post" opens the reported post's actual (decrypted) content on its own page -- content an admin cannot otherwise read -- and is also where it can be deleted.</p>
         <table class="table table-sm align-middle">
           <thead><tr><th>ID</th><th>Post</th><th>Author</th><th>Reporter</th><th>Reason</th><th>Status</th><th>Reported</th><th></th></tr></thead>
           <tbody id="admin-reports-body"></tbody>

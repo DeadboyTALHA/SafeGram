@@ -12,7 +12,7 @@ function authorUsernameFor(userId) {
   const row = db.prepare(`SELECT username_enc FROM users WHERE id = ?`).get(userId);
   return row ? decryptField(row.username_enc) : '(unknown)';
 }
-
+ 
 function sealEnvelopesForPost(postId, authorId, content) {
   db.prepare(`DELETE FROM post_envelopes WHERE post_id = ?`).run(postId);
   const recipientIds = [authorId, ...listFriendIds(authorId)];
@@ -26,7 +26,7 @@ function sealEnvelopesForPost(postId, authorId, content) {
   }
   return recipientIds.length;
 }
-
+ 
 function readPostForViewer(postRow, viewerId) {
   const envelope = db.prepare(`
     SELECT * FROM post_envelopes WHERE post_id = ? AND recipient_user_id = ?
@@ -55,12 +55,13 @@ function readPostForViewer(postRow, viewerId) {
   return {
     id: postRow.id,
     authorUsername: authorUsernameFor(postRow.user_id),
+    isOwner: postRow.user_id === viewerId,
     content: decryptPostContent(envelope.content_enc, viewerId),
     createdAt: postRow.created_at,
     updatedAt: postRow.updated_at,
   };
 }
-
+ 
 function describePostForViewer(postRow, viewerId) {
   try {
     return readPostForViewer(postRow, viewerId);
@@ -69,6 +70,7 @@ function describePostForViewer(postRow, viewerId) {
       return {
         id: postRow.id,
         authorUsername: authorUsernameFor(postRow.user_id),
+        isOwner: postRow.user_id === viewerId,
         createdAt: postRow.created_at,
         locked: true,
         cipherSample: err.cipherSample,
@@ -77,6 +79,7 @@ function describePostForViewer(postRow, viewerId) {
     return {
       id: postRow.id,
       authorUsername: authorUsernameFor(postRow.user_id),
+      isOwner: postRow.user_id === viewerId,
       createdAt: postRow.created_at,
       error: 'This post failed integrity verification and cannot be displayed.',
     };
@@ -85,6 +88,12 @@ function describePostForViewer(postRow, viewerId) {
  
 router.get('/', requireSession, (req, res) => {
   const rows = db.prepare(`SELECT * FROM posts ORDER BY created_at DESC LIMIT 100`).all();
+  const posts = rows.map((row) => describePostForViewer(row, req.session.userId));
+  res.json(posts);
+});
+
+router.get('/mine', requireSession, (req, res) => {
+  const rows = db.prepare(`SELECT * FROM posts WHERE user_id = ? ORDER BY created_at DESC`).all(req.session.userId);
   const posts = rows.map((row) => describePostForViewer(row, req.session.userId));
   res.json(posts);
 });
@@ -144,5 +153,17 @@ router.patch('/:id', requireSession, (req, res) => {
   const visibleTo = sealEnvelopesForPost(row.id, req.session.userId, content);
   res.json({ message: 'Post updated', visibleTo });
 });
+
+router.delete('/:id', requireSession, (req, res) => {
+  const row = db.prepare(`SELECT * FROM posts WHERE id = ?`).get(req.params.id);
+  if (!row) return res.status(404).json({ error: 'Post not found' });
+  if (row.user_id !== req.session.userId) {
+    return res.status(403).json({ error: 'You can only delete your own posts' });
+  }
+ 
+  db.prepare(`DELETE FROM posts WHERE id = ?`).run(row.id);
+  res.json({ message: 'Post deleted' });
+});
  
 module.exports = router;
+module.exports.readPostForViewer = readPostForViewer;
