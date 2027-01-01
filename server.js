@@ -15,7 +15,9 @@ const { ensureMasterKeyPair } = require('./lib/keyManagement');
 const adminRoutes = require('./routes/admin');
 const profileRoutes = require('./routes/profile');
 const friendsRoutes = require('./routes/friends');
-
+const reactionRoutes = require('./routes/reactions');
+const reportRoutes = require('./routes/reports');
+ 
 initDb();
 ensureMasterKeyPair();
  
@@ -30,10 +32,12 @@ app.use('/api', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/keys', keyRoutes);
 app.use('/api/posts', postRoutes);
+app.use('/api/posts', reactionRoutes);
+app.use('/api/posts', reportRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/friends', friendsRoutes);
-
+ 
 app.listen(PORT, () => {
   console.log(`Server listening on http://localhost:${PORT}`);
 });

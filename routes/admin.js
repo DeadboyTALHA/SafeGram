@@ -122,5 +122,35 @@ router.get('/database', requireSession, requireRole('admin'), (req, res) => {
  
   res.json({ tables });
 });
+
+router.get('/reports', requireSession, requireRole('admin'), (req, res) => {
+  const rows = db.prepare(`
+    SELECT pr.id, pr.post_id, pr.reason, pr.status, pr.created_at,
+           reporter.username_enc AS reporter_username_enc,
+           author.username_enc AS author_username_enc
+    FROM post_reports pr
+    JOIN posts p ON p.id = pr.post_id
+    JOIN users reporter ON reporter.id = pr.reporter_user_id
+    JOIN users author ON author.id = p.user_id
+    ORDER BY pr.status = 'open' DESC, pr.created_at DESC
+  `).all();
  
+  res.json(rows.map((r) => ({
+    id: r.id,
+    postId: r.post_id,
+    reason: r.reason,
+    status: r.status,
+    createdAt: r.created_at,
+    reporterUsername: decryptField(r.reporter_username_enc),
+    authorUsername: decryptField(r.author_username_enc),
+  })));
+});
+ 
+router.post('/reports/:id/resolve', requireSession, requireRole('admin'), (req, res) => {
+  const report = db.prepare(`SELECT id FROM post_reports WHERE id = ?`).get(req.params.id);
+  if (!report) return res.status(404).json({ error: 'Report not found' });
+  db.prepare(`UPDATE post_reports SET status = 'reviewed' WHERE id = ?`).run(report.id);
+  res.json({ message: 'Report marked as reviewed' });
+});
+
 module.exports = router;

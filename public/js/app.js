@@ -1,5 +1,7 @@
 'use strict';
  
+const REACTION_EMOJI = { like: '👍', love: '❤️', haha: '😂', wow: '😮', sad: '😢', angry: '😠' };
+ 
 async function postJson(url, body, method = 'POST') {
   const response = await fetch(url, {
     method,
@@ -84,7 +86,7 @@ function showTotpPrompt(pendingLoginToken) {
       showError(document.getElementById('totp-form'), err.message);
     }
   });
-
+ 
   document.getElementById('email-code-btn').addEventListener('click', async () => {
     const status = document.getElementById('email-code-status');
     status.textContent = 'Sending...';
@@ -101,6 +103,34 @@ function escapeHtml(str) {
   const div = document.createElement('div');
   div.textContent = str;
   return div.innerHTML;
+}
+ 
+async function loadReactionsFor(postId, bar) {
+  try {
+    const { counts, myReaction } = await getJson(`/api/posts/${postId}/reactions`);
+    bar.innerHTML = Object.entries(REACTION_EMOJI).map(([type, emoji]) => {
+      const active = myReaction === type ? 'btn-primary' : 'btn-outline-secondary';
+      const count = counts[type] || '';
+      return `<button class="btn btn-sm ${active}" data-react="${type}" type="button">${emoji} ${count}</button>`;
+    }).join('');
+ 
+    bar.querySelectorAll('[data-react]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          if (btn.classList.contains('btn-primary')) {
+            await postJson(`/api/posts/${postId}/reactions`, {}, 'DELETE');
+          } else {
+            await postJson(`/api/posts/${postId}/reactions`, { type: btn.dataset.react });
+          }
+          await loadReactionsFor(postId, bar);
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+    });
+  } catch (err) {
+    bar.innerHTML = '';
+  }
 }
  
 async function loadFeed() {
@@ -126,9 +156,31 @@ async function loadFeed() {
       return `<div class="card p-3 mb-2">
         <small class="text-muted">${byline}</small>
         <p class="mb-1">${escapeHtml(post.content)}</p>
-        <small class="text-muted">Post #${post.id}</small>
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <small class="text-muted">Post #${post.id}</small>
+          <button class="btn btn-sm btn-outline-secondary" data-report="${post.id}" type="button">Report</button>
+        </div>
+        <div class="d-flex gap-1 flex-wrap" data-reaction-bar="${post.id}">
+          <span class="text-muted small">Loading reactions…</span>
+        </div>
       </div>`;
     }).join('') || '<p class="text-muted">No posts yet.</p>';
+ 
+    feedList.querySelectorAll('[data-reaction-bar]').forEach((bar) => {
+      loadReactionsFor(bar.dataset.reactionBar, bar);
+    });
+ 
+    feedList.querySelectorAll('[data-report]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const reason = window.prompt('Why are you reporting this post? (optional)') || '';
+        try {
+          await postJson(`/api/posts/${btn.dataset.report}/report`, { reason });
+          alert('Post reported. An admin will review it.');
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+    });
   } catch (err) {
     feedList.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
   }
@@ -232,6 +284,65 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+ 
+  const pendingBadge = document.getElementById('pending-badge');
+  if (pendingBadge) {
+    getJson('/api/friends/requests')
+      .then((requests) => {
+        if (requests.length > 0) {
+          pendingBadge.textContent = String(requests.length);
+          pendingBadge.classList.remove('d-none');
+        } else {
+          pendingBadge.classList.add('d-none');
+        }
+      })
+      .catch(() => {});
+  }
+ 
+  // NEW: live user search on the Friends page.
+  const friendSearchInput = document.getElementById('friend-search');
+  if (friendSearchInput) {
+    let debounceTimer;
+    friendSearchInput.addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      const resultsBox = document.getElementById('friend-search-results');
+      const q = friendSearchInput.value.trim();
+      if (!q) {
+        resultsBox.innerHTML = '';
+        return;
+      }
+      debounceTimer = setTimeout(async () => {
+        try {
+          const results = await getJson(`/api/friends/search?q=${encodeURIComponent(q)}`);
+          resultsBox.innerHTML = results.length
+            ? results.map((u) => {
+                let actionHtml = '<span class="badge bg-success">Friends</span>';
+                if (u.status === 'pending') actionHtml = '<span class="badge bg-warning text-dark">Pending</span>';
+                if (u.status === 'none') {
+                  actionHtml = `<button class="btn btn-sm btn-primary" data-send-request="${escapeHtml(u.username)}" type="button">Add friend</button>`;
+                }
+                return `<div class="d-flex justify-content-between align-items-center mb-2">
+                  <span>@${escapeHtml(u.username)}</span>${actionHtml}
+                </div>`;
+              }).join('')
+            : '<p class="text-muted mb-0 small">No matching users.</p>';
+ 
+          resultsBox.querySelectorAll('[data-send-request]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              try {
+                await postJson('/api/friends/requests', { username: btn.dataset.sendRequest });
+                btn.outerHTML = '<span class="badge bg-warning text-dark">Pending</span>';
+              } catch (err) {
+                alert(err.message);
+              }
+            });
+          });
+        } catch (err) {
+          resultsBox.innerHTML = `<div class="alert alert-danger">${escapeHtml(err.message)}</div>`;
+        }
+      }, 300);
+    });
+  }
 });
  
 async function loadProfile() {
@@ -291,12 +402,15 @@ async function loadFriendsPage() {
       friendsBox.innerHTML = '<p class="text-muted mb-0">No friends yet — send a request above.</p>';
     } else {
       friendsBox.innerHTML = friends.map((f) =>
-        `<div class="d-flex justify-content-between mb-1">
+        `<div class="d-flex justify-content-between align-items-center mb-1">
           <span>@${escapeHtml(f.username)}</span>
-          <code class="text-muted small" data-key-fingerprint="${escapeHtml(f.username)}">loading key...</code>
+          <div class="d-flex align-items-center gap-2">
+            <code class="text-muted small" data-key-fingerprint="${escapeHtml(f.username)}">loading key...</code>
+            <button class="btn btn-sm btn-outline-danger" data-unfriend="${f.id}" type="button">Unfriend</button>
+          </div>
         </div>`
       ).join('');
-
+ 
       friends.forEach(async (f) => {
         const cell = friendsBox.querySelector(`[data-key-fingerprint="${CSS.escape(f.username)}"]`);
         try {
@@ -305,6 +419,20 @@ async function loadFriendsPage() {
         } catch (err) {
           cell.textContent = 'no active key';
         }
+      });
+
+      friendsBox.querySelectorAll('[data-unfriend]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          if (!window.confirm('Unfriend this user? Neither of you will be able to see the other\u2019s posts any more.')) {
+            return;
+          }
+          try {
+            await postJson(`/api/friends/${btn.dataset.unfriend}`, {}, 'DELETE');
+            loadFriendsPage();
+          } catch (err) {
+            alert(err.message);
+          }
+        });
       });
     }
   } catch (err) {
@@ -386,6 +514,34 @@ async function loadAdminPage() {
       </tr>`).join('');
   }
 
+  async function refreshReports() {
+    const reports = await getJson('/api/admin/reports');
+    document.getElementById('admin-reports-body').innerHTML = reports.length
+      ? reports.map((r) => `
+        <tr class="${r.status === 'open' ? 'table-warning' : ''}">
+          <td>${r.id}</td>
+          <td>#${r.postId}</td>
+          <td>@${escapeHtml(r.authorUsername)}</td>
+          <td>@${escapeHtml(r.reporterUsername)}</td>
+          <td>${escapeHtml(r.reason || '(no reason given)')}</td>
+          <td>${escapeHtml(r.status)}</td>
+          <td>${new Date(r.createdAt).toLocaleString()}</td>
+          <td>
+            ${r.status === 'open'
+              ? `<button class="btn btn-sm btn-outline-success" data-resolve-report="${r.id}">Mark reviewed</button>`
+              : ''}
+          </td>
+        </tr>`).join('')
+      : '<tr><td colspan="8" class="text-muted">No reports yet.</td></tr>';
+ 
+    document.querySelectorAll('[data-resolve-report]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        await postJson(`/api/admin/reports/${btn.dataset.resolveReport}/resolve`, {});
+        await refreshReports();
+      });
+    });
+  }
+ 
   async function refreshDatabase() {
     const { tables } = await getJson('/api/admin/database');
  
@@ -414,7 +570,7 @@ async function loadAdminPage() {
       </div>`).join('');
   }
  
-  await Promise.all([refreshUsers(), refreshPosts(), refreshAuditLog(), refreshDatabase()]);
+  await Promise.all([refreshUsers(), refreshPosts(), refreshAuditLog(), refreshReports(), refreshDatabase()]);
 }
  
 async function loadMyPublicKey() {

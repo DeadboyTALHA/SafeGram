@@ -114,3 +114,26 @@ CREATE INDEX IF NOT EXISTS idx_post_envelopes_recipient ON post_envelopes(recipi
 CREATE INDEX IF NOT EXISTS idx_post_envelopes_post ON post_envelopes(post_id);
 CREATE INDEX IF NOT EXISTS idx_friend_requests_recipient ON friend_requests(recipient_id, status);
 CREATE INDEX IF NOT EXISTS idx_friendships_lookup ON friendships(user_a_id, user_b_id);
+
+-- Sprint 9: one row per (post, user) a user has reacted to that post with.
+CREATE TABLE IF NOT EXISTS post_reactions (
+  id                INTEGER PRIMARY KEY AUTOINCREMENT,
+  post_id           INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  user_id           INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reaction_type     TEXT NOT NULL,        -- 'like' | 'love' | 'haha' | 'wow' | 'sad' | 'angry'
+  created_at        TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE(post_id, user_id)
+);
+ 
+-- Sprint 9: a user-submitted report against a post, reviewed by an admin.
+CREATE TABLE IF NOT EXISTS post_reports (
+  id                INTEGER PRIMARY KEY AUTOINCREMENT,
+  post_id           INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  reporter_user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reason            TEXT,
+  status            TEXT NOT NULL DEFAULT 'open', -- 'open' | 'reviewed'
+  created_at        TEXT NOT NULL DEFAULT (datetime('now'))
+);
+ 
+CREATE INDEX IF NOT EXISTS idx_post_reactions_post ON post_reactions(post_id);
+CREATE INDEX IF NOT EXISTS idx_post_reports_status ON post_reports(status);

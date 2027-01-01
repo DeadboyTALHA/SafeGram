@@ -5,9 +5,9 @@ const router = express.Router();
 const db = require('../config/db');
 const { requireSession } = require('../middleware/requireSession');
 const { decryptField } = require('../lib/userCrypto');
-const { areFriends, listFriendIds, pairKey } = require('../lib/friends');
+const { areFriends, listFriendIds, pairKey, removeFriendship } = require('../lib/friends');
 const { encryptPostContent, decryptPostContent, sealRow } = require('../lib/postCrypto');
-
+ 
 function backfillEnvelopesForNewFriendship(userIdA, userIdB) {
   const posts = db.prepare(`SELECT id, user_id FROM posts WHERE user_id IN (?, ?)`).all(userIdA, userIdB);
   for (const post of posts) {
@@ -109,6 +109,52 @@ router.get('/', requireSession, (req, res) => {
     return { id, username: decryptField(row.username_enc) };
   });
   res.json(friends);
+});
+
+router.get('/search', requireSession, (req, res) => {
+  const q = (req.query.q || '').toString().trim().toLowerCase();
+  if (!q) return res.json([]);
+ 
+  const allUsers = db.prepare(`SELECT id, username_enc FROM users WHERE id != ?`).all(req.session.userId);
+  const friendIds = new Set(listFriendIds(req.session.userId));
+  const pendingRows = db.prepare(`
+    SELECT requester_id, recipient_id FROM friend_requests
+    WHERE status = 'pending' AND (requester_id = ? OR recipient_id = ?)
+  `).all(req.session.userId, req.session.userId);
+  const pendingIds = new Set(
+    pendingRows.map((r) => (r.requester_id === req.session.userId ? r.recipient_id : r.requester_id))
+  );
+ 
+  const results = allUsers
+    .map((u) => ({ id: u.id, username: decryptField(u.username_enc) }))
+    .filter((u) => u.username.toLowerCase().includes(q))
+    .slice(0, 20)
+    .map((u) => ({
+      ...u,
+      status: friendIds.has(u.id) ? 'friend' : pendingIds.has(u.id) ? 'pending' : 'none',
+    }));
+ 
+  res.json(results);
+});
+
+router.delete('/:friendId', requireSession, (req, res) => {
+  const friendId = Number(req.params.friendId);
+  if (!areFriends(req.session.userId, friendId)) {
+    return res.status(404).json({ error: 'You are not friends with that user' });
+  }
+ 
+  removeFriendship(req.session.userId, friendId);
+ 
+  db.prepare(`
+    DELETE FROM post_envelopes
+    WHERE recipient_user_id = ? AND post_id IN (SELECT id FROM posts WHERE user_id = ?)
+  `).run(req.session.userId, friendId);
+  db.prepare(`
+    DELETE FROM post_envelopes
+    WHERE recipient_user_id = ? AND post_id IN (SELECT id FROM posts WHERE user_id = ?)
+  `).run(friendId, req.session.userId);
+ 
+  res.json({ message: 'Unfriended' });
 });
  
 module.exports = router;
