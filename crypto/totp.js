@@ -65,11 +65,6 @@ function hotp(secret, counter, digits = DEFAULT_DIGITS) {
   counterBuf.writeBigUInt64BE(BigInt(counter));
  
   const hmac = hmacSha256(secret, counterBuf);
- 
-  // Dynamic truncation (RFC 4226 section 5.3, adapted for a 32-byte
-  // HMAC-SHA256 output instead of the RFC's 20-byte HMAC-SHA1 — this
-  // adaptation is explicitly permitted by RFC 6238 section 1.2, which
-  // allows SHA-256/SHA-512 as the underlying HMAC).
   const offset = hmac[hmac.length - 1] & 0x0f;
   const binCode =
     ((hmac[offset] & 0x7f) << 24) |

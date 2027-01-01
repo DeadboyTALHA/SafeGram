@@ -84,10 +84,7 @@ function showTotpPrompt(pendingLoginToken) {
       showError(document.getElementById('totp-form'), err.message);
     }
   });
- 
-  // The same 6-digit field above accepts either kind of code -- an
-  // authenticator/CLI-generated TOTP code, or whatever this request
-  // sends by email -- so no second input or extra screen is needed.
+
   document.getElementById('email-code-btn').addEventListener('click', async () => {
     const status = document.getElementById('email-code-status');
     status.textContent = 'Sending...';
@@ -299,9 +296,7 @@ async function loadFriendsPage() {
           <code class="text-muted small" data-key-fingerprint="${escapeHtml(f.username)}">loading key...</code>
         </div>`
       ).join('');
-      // One lookup per friend against the key-distribution endpoint
-      // (GET /api/keys/:username/public) -- the same route anyone can
-      // call to fetch anyone else's current public key.
+
       friends.forEach(async (f) => {
         const cell = friendsBox.querySelector(`[data-key-fingerprint="${CSS.escape(f.username)}"]`);
         try {

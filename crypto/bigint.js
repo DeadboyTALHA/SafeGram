@@ -2,10 +2,6 @@
 
 const { randomBytes } = require('crypto');
 
-/**
- * Modular exponentiation: computes (base ^ exp) mod mod
- * using square-and-multiply. All inputs/outputs are BigInt.
- */
 function modpow(base, exp, mod) {
   if (mod === 1n) return 0n;
   let result = 1n;

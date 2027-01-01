@@ -18,9 +18,6 @@ router.get('/mine', requireSession, (req, res) => {
       version,
       publicKey: publicKeyBase64,
       algorithm: 'ECC-P256',
-      // A short, comparison-friendly fingerprint for display -- the
-      // project's own from-scratch SHA-256, not a Node/browser built-in.
-      // Good enough to notice a key changed after a rotation.
       fingerprint: sha256(publicKeyBase64).toString('hex').slice(0, 16),
     });
   } catch (err) {
@@ -41,15 +38,7 @@ router.get('/all', requireSession, requireRole('admin'), (req, res) => {
   const rows = db.prepare(`SELECT id, owner_type, owner_id, algorithm, version, is_active, created_at FROM keys`).all();
   res.json(rows);
 });
- 
-// Key distribution: any logged-in user can fetch another user's
-// CURRENT public ECC key by username -- the actual mechanism by which
-// a public key gets from its owner to anyone who needs it to seal
-// something for them (this is what routes/posts.js itself relies on
-// internally every time it seals an envelope; this route is the same
-// lookup, made directly callable and visible rather than only ever
-// happening implicitly on the server's own behalf). Never the private
-// key, which never leaves the server in any form.
+
 router.get('/:username/public', requireSession, (req, res) => {
   const allUsers = db.prepare(`SELECT id, username_enc FROM users`).all();
   let targetId = null;

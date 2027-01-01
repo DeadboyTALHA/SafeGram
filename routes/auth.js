@@ -16,14 +16,7 @@ const pendingLogins = new Map();
 const PENDING_LOGIN_TTL_MS = 5 * 60 * 1000; // 5 minutes to enter the 2FA code
 const EMAIL_OTP_TTL_MS = 5 * 60 * 1000;
 const EMAIL_OTP_RESEND_COOLDOWN_MS = 30 * 1000;
- 
-/**
- * An unbiased 6-digit code from the project's own CSPRNG source --
- * the same randomBytes() this project already uses everywhere else
- * a random value is needed, just sized and reduced for a short code
- * instead of a key. Rejection sampling (the while loop) avoids the
- * small modulo bias a plain `% 1000000` would introduce.
- */
+
 function generateSixDigitCode() {
   let value;
   do {
@@ -180,12 +173,6 @@ router.post('/login/verify-2fa', (req, res) => {
   const totpSecretBase32 = decryptField(user.totp_secret_enc);
   const totp = require('../crypto/totp');
   const secretBytes = totp.base32Decode(totpSecretBase32);
- 
-  // Two independent ways to pass this check: a TOTP code (computed
-  // from the secret shown once at registration, via an authenticator
-  // app or scripts/get-login-code.js), or a one-time code sent by
-  // email just now (POST /login/send-email-code, above). Either is a
-  // real second factor; the user picks whichever is convenient.
   const totpResult = totp.verifyTotp(totpCode, secretBytes, { window: 2 });
  
   let emailOtpOk = false;
@@ -206,9 +193,6 @@ router.post('/login/verify-2fa', (req, res) => {
     }
     pendingLogins.set(replayKey, { expiresAt: Date.now() + 2 * 60 * 1000 });
   } else {
-    // An emailed code is single-use by construction: clearing the
-    // stored hash the moment it succeeds means the same code can
-    // never be replayed, independent of the TOTP replay check above.
     pending.emailOtpHash = null;
   }
  
