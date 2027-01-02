@@ -25,7 +25,6 @@
  
   <main class="container mt-4" style="max-width: 900px;">
     <h3 class="mb-1">Admin Dashboard</h3>
-    <p class="text-muted">Visible and usable only by the admin.</p>
     <div id="admin-denied" class="alert alert-danger d-none">
       You do not have access to this page. <a href="/feed.html">Back to feed</a>.
     </div>
@@ -41,7 +40,7 @@
 
       <div class="card p-3 mb-4">
         <h5>Posts</h5>
-        <p class="text-muted small mb-2">Content is never shown here, even to an admin -- only an author's friends can decrypt a post. This table is metadata only, enough to moderate without reading anyone's private content. To read or delete a specific post, it must first be reported -- use "View Post" on the Reported posts card below.</p>
+        <p class="text-muted small mb-2">Only an author's friends can decrypt a post. Admin can see a post if it has been reported.</p>
         <table class="table table-sm align-middle">
           <thead><tr><th>ID</th><th>Author</th><th>Visible to</th><th>Posted</th></tr></thead>
           <tbody id="admin-posts-body"></tbody>
@@ -50,24 +49,24 @@
  
       <div class="card p-3 mb-4">
         <h5>Reported posts</h5>
-        <p class="text-muted small mb-2">Sent here whenever a user taps "Report" on a post. Open reports are highlighted until an admin marks them reviewed. "View Post" opens the reported post's actual (decrypted) content on its own page -- content an admin cannot otherwise read -- and is also where it can be deleted.</p>
+        <p class="text-muted small mb-2">Open reports are highlighted until reviewed.</p>
         <table class="table table-sm align-middle">
           <thead><tr><th>ID</th><th>Post</th><th>Author</th><th>Reporter</th><th>Reason</th><th>Status</th><th>Reported</th><th></th></tr></thead>
           <tbody id="admin-reports-body"></tbody>
         </table>
       </div>
  
-      <div class="card p-3 mb-4">
+      <!-- <div class="card p-3 mb-4">
         <h5>Audit log</h5>
         <table class="table table-sm">
           <thead><tr><th>Event</th><th>User</th><th>Detail</th><th>When</th></tr></thead>
           <tbody id="admin-audit-body"></tbody>
         </table>
-      </div>
+      </div> -->
  
       <div class="card p-3 mb-4">
         <h5>Raw database</h5>
-        <p class="text-muted small mb-2">Every table, straight from data/app.db. Each column is labeled by what it actually holds — not as a claim, but read directly off the project's own naming convention (every encrypted column ends in _enc; every one-way hash is named mac_tag, password_hash, or _hash). Long values are shown truncated; nothing here is decrypted for display.</p>
+        <p class="text-muted small mb-2">Every table, straight from data/app.db.</p>
         <div id="admin-database-body"><p class="text-muted mb-0">Loading...</p></div>
       </div>
     </div>

@@ -184,7 +184,10 @@ router.get('/database', requireSession, requireRole('admin'), (req, res) => {
  
   const tables = tableRows.map(({ name }) => {
     const columnInfo = db.prepare(`PRAGMA table_info(${name})`).all();
-    const columns = columnInfo.map((c) => ({ name: c.name, kind: classifyColumn(c.name) }));
+    const HIDDEN_COLUMNS = ['password_salt', 'password_iters'];
+    const columns = columnInfo
+      .filter((c) => !HIDDEN_COLUMNS.includes(c.name))
+      .map((c) => ({ name: c.name, kind: classifyColumn(c.name) }));
  
     const rows = db.prepare(`SELECT * FROM ${name} ORDER BY rowid DESC LIMIT 50`).all();
     const previewRows = rows.map((row) => {
